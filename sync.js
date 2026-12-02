@@ -44,6 +44,7 @@
    async get(p){ return read(p); },
    onDoc(p,fn){ if(!docL.has(p))docL.set(p,[]); docL.get(p).push(fn); setTimeout(()=>fn(read(p)),0); return ()=>{const a=docL.get(p);a.splice(a.indexOf(fn),1)}; },
    onCol(c,fn,opt){ const filter=opt&&opt.whereUid?(d=>d.uid===opt.whereUid):(()=>true); const l={c,fn,filter}; colL.push(l); setTimeout(()=>fn(listCol(c).filter(filter)),0); return ()=>colL.splice(colL.indexOf(l),1); },
+   async wipe(){ api.reset(); try{sessionStorage.removeItem('gsu-sim-role')}catch(e){} },
    reset(){ const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k)); }
   });
  }
@@ -78,6 +79,8 @@
    del:(p)=>w(()=>db.doc(p).delete()),
    add:(c,data)=>w(()=>db.collection(c).add(data).then(r=>r.id)),
    get:(p)=>w(()=>db.doc(p).get().then(s=>s.exists?s.data():null)),
+   // Signs out and deletes Firebase's offline copy of the data on this device.
+   async wipe(){ try{localStorage.removeItem('gsu-role')}catch(e){} try{await ready;await auth.signOut();await db.terminate();await db.clearPersistence();}catch(e){console.warn('[GSU] wipe',e);} },
    onDoc(p,fn,onErr){ let un=null,dead=false; w(()=>{if(dead)return;un=db.doc(p).onSnapshot(s=>fn(s.exists?s.data():null),e=>{console.warn('[GSU]',p,e);onErr&&onErr(e)})}); return ()=>{dead=true;un&&un()}; },
    onCol(c,fn,opt,onErr){ let un=null,dead=false; w(()=>{if(dead)return;let q=db.collection(c);if(opt&&opt.whereUid)q=q.where('uid','==',opt.whereUid);un=q.onSnapshot(s=>fn(s.docs.map(d=>({id:d.id,...d.data()}))),e=>{console.warn('[GSU]',c,e);onErr&&onErr(e)})}); return ()=>{dead=true;un&&un()}; }
   });
@@ -87,7 +90,7 @@
  if(mode==='solo'){
   setTimeout(()=>setAuth('solo','secretary'),0);
   const noop=async()=>null;
-  Object.assign(api,{signIn:noop,signOut:noop,set:noop,del:noop,add:noop,get:noop,onDoc:()=>()=>{},onCol:()=>()=>{}});
+  Object.assign(api,{signIn:noop,signOut:noop,wipe:noop,set:noop,del:noop,add:noop,get:noop,onDoc:()=>()=>{},onCol:()=>()=>{}});
  }
 
  // live documents are stored as one JSON string so any shape is allowed

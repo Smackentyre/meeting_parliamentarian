@@ -390,7 +390,7 @@ if(S.typesVer!==3){const def=DEFTYPES(),ids=new Set(def.map(t=>t.id));S.types=de
 // Undo history: the last 80 changes, for this session only.
 const hist=[];
 // Save to this browser, then share the change if live sharing is on.
-function persist(){try{localStorage.setItem('gsu-console-v2',JSON.stringify(S))}catch(e){}schedulePublish();}
+function persist(){if(wiping)return;try{localStorage.setItem('gsu-console-v2',JSON.stringify(S))}catch(e){}schedulePublish();}
 // Every change goes through act(): it remembers the previous state for Undo, saves, and redraws.
 function act(fn,soft){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();
  const mainB=S.m.stack.find(x=>x.k==='main'),itB=S.m.agenda[S.m.cur];
@@ -422,9 +422,15 @@ const summer=()=>M().summerOv==='on'?true:M().summerOv==='off'?false:[5,6,7,8].i
 // Quorum: 33% of ratified Directors rounded up, with at least 6 present (§9.2, §9.5.4).
 // Summer quorum is half, with Executives not counted (§9.5.3). General Meetings need 30 (§9.1).
 const qStd=()=>bod()?Math.max(1,Math.ceil(33*R()/100)):30;
-const qNeed=()=>summer()?Math.ceil(qStd()/2):qStd();
+// No Board meeting can take place with fewer than six members present, however many are ratified (§9.5.4).
+// So outside summer the number needed is never below six. In summer, half the standard is needed from
+// non-executives (§9.5.3), and six present is a separate requirement on top.
+const MIN_BOARD=6;
+const qNeed=()=>summer()?Math.ceil(qStd()/2):bod()?Math.max(qStd(),MIN_BOARD):qStd();
+// How the number needed is described in the header and summaries.
+const qNeedText=()=>bod()&&summer()?qNeed()+' non-executive · '+MIN_BOARD+' present':qNeed()+' needed';
 const qCounted=()=>bod()?voters().filter(v=>!(summer()&&v.p.kind==='exec')).length:vp();
-const qmet=()=>bod()?qCounted()>=qNeed()&&vp()>=6:vp()>=qNeed();
+const qmet=()=>bod()?qCounted()>=qNeed()&&vp()>=MIN_BOARD:vp()>=qNeed();
 // The chair only has a vote if they are a ratified Director who is present.
 const chairVoting=()=>bod()&&S.roster.some(p=>p.id===M().chair)&&isIn(M().chair);
 const curItem=()=>M().agenda[M().cur];
@@ -593,13 +599,17 @@ function record(how){
 // ---------- rendering ----------
 // Redraws whichever page is showing, keeping the cursor where the secretary was typing.
 function render(){
+ // Locked (not signed in): nothing from the meeting is drawn, only the sign-in screen.
+ if(!isSecRole()){['run','setup','minutes','rules'].forEach(v=>{$('#v-'+v).hidden=true;if(v!=='run')$('#v-'+v).innerHTML=''});
+  ['#cur','#votebox','#after','#rail','#shelf','#menu','#reqbox','#timers','#tbar','#qchip','#dl-v'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});
+  $('#hsub').textContent='';$('#chkchip').hidden=true;$('#ov').classList.remove('on');$('#sheet').innerHTML='';sheetKind='';renderGate();return;}
  let keep=null;{const ae=document.activeElement;keep={el:ae,q:'',vals:[...document.querySelectorAll('#v-run input[id]')].filter(x=>x.type!=='checkbox'&&x.value&&!/^(vp?-|hc$)/.test(x.id)).map(x=>[x.id,x.value])};
   if(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.closest('.view')){keep.q=ae.id?'#'+CSS.escape(ae.id):(['notes','spknotes','talknotes','qans'].map(k=>ae.dataset[k]!=null?`[data-${k}="${CSS.escape(ae.dataset[k])}"]`:'').find(Boolean)||'');keep.s=ae.selectionStart;keep.e=ae.selectionEnd;}}
  const m=M(),V=['run','setup','minutes','rules'];let view=(location.hash||'').slice(1);if(!V.includes(view))view=m.started||m.prepared?'run':'setup';
  V.forEach(v=>{$('#v-'+v).hidden=v!==view;$('#n-'+v).classList.toggle('on',v===view)});
  $('#hsub').textContent=m.title+' · '+new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric',year:'numeric'});
  const q=$('#qchip');q.className=qmet()?'':'no';
- q.innerHTML=bod()?`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} voting here · ${qNeed()} needed${summer()?' (summer)':''}`:`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} members · ${qNeed()} needed`;
+ q.innerHTML=bod()?`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} voting here · ${qNeedText()}${summer()?' (summer)':''}`:`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} members · ${qNeed()} needed`;
  $('#undoB').disabled=!hist.length;
  $('#dl-v').innerHTML=voters().map(v=>`<option value="${esc(v.name.replace(/ \(proxy for.*\)$/,''))}">`).join('');
  try{tick()}catch(e){showErr('timers',e)}
@@ -639,7 +649,7 @@ function itemHTML(){
  if(!it)return `<div class="panel"><h2>No agenda</h2><p>Add agenda items in <a href="#setup">Set up</a>.</p></div>`;
  const n=m.agenda.length,nx=m.agenda[m.cur+1];
  let body='';
- if(m.adjourned)body=`<p class="script">“There being no further business, this meeting is adjourned.”</p><p>Adjourned at <b>${esc(m.adjourned)}</b>.${m.unfinished?' Unfinished business: '+esc(m.unfinished)+'.':''}</p><div class="row"><a href="#minutes"><button class="pri" type="button">Open the draft minutes</button></a><button type="button" data-act="newmeeting">Prepare the next meeting</button></div><p class="hint">Copy the minutes first: starting a new meeting clears this one (Undo can bring it back).</p>`;
+ if(m.adjourned)body=`<p class="script">“There being no further business, this meeting is adjourned.”</p><p>Adjourned at <b>${esc(m.adjourned)}</b>.${m.unfinished?' Unfinished business: '+esc(m.unfinished)+'.':''}</p><div class="row"><a href="#minutes"><button class="pri" type="button">Open the draft minutes</button></a><button type="button" data-act="newmeeting">Prepare the next meeting</button><button type="button" data-act="wipe">Clear this device</button></div><p class="hint">Copy the minutes first: starting a new meeting clears this one (Undo can bring it back). On a shared computer, clear the device when you're done; it asks before removing anything.</p>`;
  else if(m.recess)body=`<div class="banner"><span>In recess: ${esc(m.recess)}</span><button data-act="resume">Resume the meeting</button></div>`;
  if(!m.adjourned&&(it.docs||[]).length)body+=`<div class="blk" style="margin-top:0;padding-top:0;border:0"><b style="font-size:15px">Documents</b>${docsHTML(it,false)}</div>`;
  if(!m.started&&it.type!=='order'&&!m.adjourned){const oi=m.agenda.findIndex(x=>x.type==='order');body+=`<div class="banner"><span>The meeting hasn't been called to order yet. Take attendance and call to order first; motions aren't in order until then.</span>${oi>=0?`<button data-act="goto" data-i="${oi}">Go to Call to Order</button>`:''}</div>${it.type==='land'?`<p class="landack">${esc(S.land)}</p>`:''}`;}
@@ -660,7 +670,8 @@ function itemHTML(){
 function quoBox(){
  const m=M();
  if(!bod())return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${vp()}</b><span>members present</span></div><div><b>${qNeed()}</b><span>quorum (§9.1)</span></div></div>`;
- return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${qCounted()}</b><span>counting toward quorum${summer()?' (Executives excluded, §9.5.3)':''}</span></div><div><b>${qNeed()}</b><span>needed: ${summer()?'half of ':''}33% of ${R()} ratified (§9.${summer()?'5':'2'})</span></div><div class="${vp()>=6?'':'bad'}"><b>${vp()}</b><span>voting present (6 minimum, §9.5.4)</span></div></div>`;
+ if(!summer())return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${vp()}</b><span>voting members present</span></div><div><b>${qNeed()}</b><span>needed: ${qStd()<MIN_BOARD?`at least ${MIN_BOARD} present (§9.5.4); 33% of ${R()} ratified would be ${qStd()} (§9.2)`:`33% of ${R()} ratified, rounded up (§9.2); never fewer than ${MIN_BOARD} (§9.5.4)`}</span></div></div>`;
+ return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${qCounted()}</b><span>counting toward quorum (Executives excluded, §9.5.3)</span></div><div><b>${qNeed()}</b><span>needed: half of 33% of ${R()} ratified (§9.5)</span></div><div class="${vp()>=MIN_BOARD?'':'bad'}"><b>${vp()}</b><span>voting present (${MIN_BOARD} minimum, §9.5.4)</span></div></div>`;
 }
 // What each kind of agenda item shows (call to order, agenda approval, reports, motions...).
 function typeBody(it){
@@ -845,7 +856,7 @@ function renderSetup(){
   const issues=[],ok=[];
   const mot=m.agenda.filter(x=>x.type==='motion');
   ok.push(`${esc(m.title)}, ${esc(new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'}))}${m.end?', must end by '+esc(fmtT(m.end)):'.'}`.replace(/([^.])$/,'$1.'));
-  if(bod())ok.push(`${R()} ratified Directors. Quorum is ${qNeed()}${summer()?' (summer, Executives not counted)':''}, with at least 6 present.`);
+  if(bod())ok.push(summer()?`${R()} ratified Directors. Summer quorum: ${qNeed()} non-executive Directors, and at least ${MIN_BOARD} present.`:`${R()} ratified Directors. Quorum is ${qNeed()}${qStd()<MIN_BOARD?` (33% would be ${qStd()}, but at least ${MIN_BOARD} must be present, §9.5.4)`:''}.`);
   const reg=S.roster.filter(p=>A(p.id).st==='regrets');if(reg.length)ok.push(`Regrets received: ${reg.map(p=>esc(p.name)).join(', ')}.`);
   ok.push(`${m.agenda.length} agenda items, ${mot.length} prepared motion${mot.length===1?'':'s'}.`);
   const carried=[...(m.tabled||[]).map(x=>'on the table: '+x.text),...(m.postponed||[]).map(x=>'postponed: '+x.text+(x.when?' ('+x.when+')':'')),...(m.referred||[]).map(x=>'with a committee: '+x.text)];if(carried.length)ok.push('Carried over from before: '+carried.map(esc).join('; ')+'. They can be taken up during the meeting from the agenda panel.');
@@ -1084,7 +1095,7 @@ function procRulesHTML(){
   return `<tr><td><b style="font-weight:600">${esc(b.n)}</b><div class="hint" style="margin:2px 0 0">${esc(b.h)}</div></td><td>${yn(b.s)}</td><td>${yn(b.d)}</td><td>${yn(b.a)}</td><td>${needs}</td><td>${b.ref?'§'+esc(b.ref):'RONR'}</td></tr>`;}).join('')}</tbody></table></div>`).join('');}
 function renderRules(){
  $('#v-rules').innerHTML=`<div class="setwrap"><div class="panel"><h2>Rules</h2><p class="hint">Vote thresholds come from the GSU Constitution. Anything it doesn't cover follows Robert's Rules. Change these only if a GSU policy says otherwise.</p><p class="prep" style="margin:10px 0 14px;font-size:15px"><b>§</b> is the section of the GSU Constitution (or By-Laws) the rule comes from. <b>RONR</b> means <i>Robert's Rules of Order Newly Revised</i>, the current edition of Robert's Rules: the Constitution doesn't set a vote for that motion, so Robert's Rules decides (Constitution 8.10).</p><h3 style="margin:6px 0 8px">Kinds of main motion</h3><p class="hint" style="margin-top:0">New business. The kind chosen for a motion decides the vote it needs.</p><div class="scroll"><table class="t rules"><colgroup><col><col style="width:8.5em"><col style="width:11.5em"><col style="width:9.5em"></colgroup><thead><tr><th>Kind of motion</th><th>Needs</th><th>Of</th><th>§</th></tr></thead><tbody>${S.types.map((t,i)=>`<tr><td><textarea data-ty="${i}" data-f="name" rows="1" aria-label="Name" class="tyname">${esc(t.name)}</textarea>${t.notice?`<div class="hint" style="margin:2px 0 0">${esc(t.notice)}</div>`:''}</td><td><select data-ty="${i}" data-f="thr" aria-label="Threshold">${Object.entries(THR).map(([k,v])=>`<option value="${k}" ${t.thr===k?'selected':''}>${v}</option>`).join('')}</select></td><td><select data-ty="${i}" data-f="base" aria-label="Of">${Object.entries({cast:'votes cast',present:'members present',entire:'all Directors'}).map(([k,v])=>`<option value="${k}" ${t.base===k?'selected':''}>${v}</option>`).join('')}</select></td><td><input data-ty="${i}" data-f="ref" value="${esc(t.ref)}" aria-label="Section"></td></tr>`).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><button type="button" data-act="tyadd">Add a kind of motion</button></div>${procRulesHTML()}<div class="row" style="margin-top:12px"><button type="button" data-act="tyreset">Restore all defaults</button><span class="hint" style="margin:0">Resets both tables.</span></div>
- <h3 style="margin-top:24px">Start over</h3><p class="hint">“New meeting” keeps your Directors, rules and land acknowledgement, and takes you to step 1 to prepare the next one.</p><div class="row"><button type="button" class="pri" data-act="newmeeting">Prepare a new meeting</button></div></div></div>`;
+ <h3 style="margin-top:24px">Start over</h3><p class="hint">“New meeting” keeps your Directors, rules and land acknowledgement, and takes you to step 1 to prepare the next one.</p><div class="row"><button type="button" class="pri" data-act="newmeeting">Prepare a new meeting</button></div><h3 style="margin-top:24px">Clear this device</h3><p class="hint">Removes the meeting, the Directors list, the minutes and the attached documents from this browser. Use it on a shared computer when you're done. It asks before removing anything, and in-camera notes exist only here, so copy the confidential minutes first.</p><div class="row"><button type="button" data-act="wipe">Clear this device</button></div></div></div>`;
 }
 // Turns pasted agenda text into items. A line starting "That..." or "BIRT" becomes the
 // wording of the motion above it.
@@ -1163,6 +1174,7 @@ function renderMinutes(){
 let lastBan='';
 // Runs every second: the timers and the time-limit warnings.
 function tick(){
+ if(!isSecRole())return;
  const m=M(),r=remMin();
  const T=$('#timers');
  if(T){
@@ -1260,7 +1272,7 @@ function typeChanged(preset){
 document.addEventListener('submit',e=>{try{onSubmit(e)}catch(err){showErr('submit',err)}},SIG);
 // Form submissions: sign-in, adding people, pasting a Directors list, and motions.
 function onSubmit(e){
- if(e.target.id==='gateform'){e.preventDefault();const r=$('#g-role').value,pw=$('#g-pw').value,er=$('#g-err');er.textContent='Signing in…';SY.signIn(r,pw,$('#g-em')?.value).then(()=>{er.textContent=''}).catch(x=>{er.textContent=x.code==='auth/wrong-password'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'?'Wrong password.':(x.message||String(x))});return}
+ if(e.target.id==='gateform'){e.preventDefault();const r=$('#g-role').value,pw=$('#g-pw').value,er=$('#g-err');er.textContent='Signing in…';SY.signIn(r,pw,$('#g-em')?.value).then(()=>{er.textContent='';saveLock(pw)}).catch(x=>{er.textContent=x.code==='auth/wrong-password'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'?'Wrong password.':(x.message||String(x))});return}
  if(!e.target.matches('#sheet,.inl'))return;
  e.preventDefault();
  if(sheetKind==='person'){
@@ -1330,7 +1342,26 @@ var SY=window.GSUSync||null,CHK=[],REQ=[],DONE=new Set(),liveOn=false,pubT=null,
 // Motions and points that members can send from their phones.
 const MK=['main','amend','refer','postpone','table','prevq','limit','pindef','divq','objection','suspend','appeal','withdraw','extend','recess','adjourn','fixtime'];
 const PK=['point','privilege','inquiry','info','orders'];
-const isSecRole=()=>!SY||SY.mode==='solo'||offlineOK||SY.role==='secretary'||SY.role==='admin';
+// Is this a public web address (rather than the secretary's own computer)? Without a database to check
+// sign-ins, the desk only opens on the secretary's own computer, or in test mode.
+const PUBLIC_SITE=location.protocol!=='file:'&&!/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname);
+// May this browser see the desk? Signed in as secretary or admin, or unlocked offline with the password.
+const isSecRole=()=>offlineOK||(!SY||SY.mode==='solo'?!PUBLIC_SITE:(SY.role==='secretary'||SY.role==='admin'));
+// Offline unlock: after each successful sign-in, a salted fingerprint (SHA-256) of the password is kept on this
+// device, so "Work offline" can check the password without the internet. The password itself is never stored.
+async function pwHash(pw,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+'|'+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function saveLock(pw){try{const salt=[...crypto.getRandomValues(new Uint32Array(4))].join('-');localStorage.setItem('gsu-lock',JSON.stringify({salt,h:await pwHash(pw,salt)}))}catch(e){}}
+async function checkLock(pw){try{const L=JSON.parse(localStorage.getItem('gsu-lock')||'null');return !!L&&!!pw&&L.h===await pwHash(pw,L.salt)}catch(e){return false}}
+const hasLock=()=>{try{return !!localStorage.getItem('gsu-lock')}catch(e){return false}};
+// Removes everything this app keeps in this browser: meeting, Directors, minutes, attached documents,
+// the offline password check, and Firebase's offline copy. Asks first.
+var wiping=false;
+function wipeDevice(){if(!confirm('Remove the meeting, the Directors list, the minutes and the attached documents from this browser?\n\nIn-camera notes exist only on this device: copy the confidential minutes first if you need them. This can\'t be undone.'))return;
+ wiping=true;closeSheet();(SY&&SY.wipe?SY.wipe():Promise.resolve()).catch(()=>{}).finally(()=>{
+  try{Object.keys(localStorage).filter(k=>/^gsu-/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{Object.keys(sessionStorage).filter(k=>/^gsu-/.test(k)).forEach(k=>sessionStorage.removeItem(k))}catch(e){}
+  try{indexedDB.deleteDatabase('gsu-docs')}catch(e){}
+  location.replace(location.pathname);});}
 const canShare=()=>SY&&SY.mode!=='solo'&&(SY.role==='secretary'||SY.role==='admin');
 // Phone check-ins: pending until the secretary confirms them. Only confirmed Directors count.
 function chkStatus(uid){const m=M(),c=m.confirm[uid],k=CHK.find(x=>x.id===uid||x.uid===uid);if(k&&m.rejected[uid]===k.at)return 'rejected';if(!c)return 'pending';if(c.pid)return isIn(c.pid)?'confirmed':'away';if(c.xid)return m.extra.some(x=>x.id===c.xid&&!x.left)?'confirmed':'away';return 'confirmed';}
@@ -1436,7 +1467,7 @@ function voteInfo(t){const p=pass(t),P=vPrompts(t);vpEnsure(t);
 function floorView(){return [...M().stack].reverse().map(mo=>{const b=B[mo.k];return {id:mo.id,k:mo.k,cls:mo.k==='main'?'Main motion':b.c==='priv'?'Privileged':b.c==='sub'?'Subsidiary':b.c==='inc'?'Incidental':'Bring back',title:tname(mo),text:mo.text||'',mover:mo.mover||'',seconder:mo.seconder||'',rule:ruleLabel(mo),debatable:debatable(mo),closed:!!mo.closed,stage:mo.stage,limit:mo.limit||''}})}
 function baseView(){const m=M(),it=curItem()||{},ed=endDate();
  return {v:1,now:Date.now(),mid:m.meetingId,title:m.title,date:m.date,format:m.format,body:m.body,started:m.started,startedAt:m.startedAt,itemAt:m.itemAt,adjourned:m.adjourned,recess:m.recess,camera:!!m.camera,endAt:ed?ed.getTime():0,end:m.end,
-  quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0,
+  quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp(),text:qNeedText()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0,
   // The land acknowledgement, shared with everyone while that item is current
   land:it.type==='land'?String(S.land||'').trim():''},
   // When debate has to close, if the meeting set a total time
@@ -1476,20 +1507,25 @@ function linkBase(){return location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,
 function linksSheet(){const b=linkBase(),t=SY&&SY.mode==='sim'?'?test=1':'';
  const mode=!SY||SY.mode==='solo'?'<div class="ruling bad"><b>Live sharing isn\'t set up.</b> This desk works on this device only. See SETUP.md to connect Firebase, or add <code>?test=1</code> to the address to try it with several tabs.</div>':SY.mode==='sim'?'<div class="ruling"><b>Test mode.</b> Tabs on this computer share the meeting. Nothing goes online. Passwords are “test”.</div>':`<div class="ruling"><b>${navigator.onLine?'Live: connected.':'Offline.'}</b> ${navigator.onLine?'Signed in as '+esc(SY.role)+'.':'Everything is saved on this device and will sync when the connection is back.'}${liveErr?' <b>Sharing error ('+esc(liveErr)+'): check the security rules and logins in SETUP.md.</b>':''}</div>`;
  const L=[['Members join here',b+'join.html'+t],['Public screen (projector or screen-share)',b+'screen.html'+t],["Chair's screen",b+'chair.html'+t]];
- openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div></div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
+ openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div></div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button><button type="button" data-act="wipe">Sign out and clear this device</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}${!SY||SY.mode==='solo'?'<div class="row" style="margin-top:10px"><button type="button" data-act="wipe">Clear this device</button></div>':''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
 // Sign-in screen for the secretary's desk.
-function gateHTML(){const sim=SY.mode==='sim';return `<form class="sheet" id="gateform"><h2>Secretary sign-in</h2><p class="hint">This is the secretary's desk for running the meeting.<br>Members: <a href="join.html">join the meeting here</a>. Chair: <a href="chair.html">open the chair's screen</a>.</p>${sim?'<div class="ruling">Test mode: the password is “test”.</div>':''}${SY.role==='chair'?'<div class="ruling bad">This device is signed in as the chair. Sign in as the secretary or admin to use the desk.</div>':''}<label class="fld">Sign in as<select id="g-role"><option value="secretary">Secretary</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="g-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="g-pw" type="password" autocomplete="current-password" required></label><div class="row"><button class="pri" type="submit">Sign in</button><button type="button" data-act="gateoffline">Work offline on this device</button></div><p class="warn" id="g-err">${SY.error?'Couldn\'t reach the sharing service. You can still work offline on this device.':''}</p></form>`;}
-function renderGate(){const g=$('#gate');if(!g)return;const show=SY&&SY.mode!=='solo'&&!isSecRole();g.hidden=!show;if(!show){g.innerHTML='';return}
- if(!SY.authReady&&!SY.error){if(!g.querySelector('.connecting'))g.innerHTML='<div class="sheet connecting"><h2>Connecting…</h2><p class="hint">Checking your sign-in.</p><button type="button" data-act="gateoffline">Work offline on this device</button></div>';return}
+function gateHTML(){const sim=SY.mode==='sim';return `<form class="sheet" id="gateform"><h2>Secretary sign-in</h2><p class="hint">This is the secretary's desk for running the meeting.<br>Members: <a href="join.html">join the meeting here</a>. Chair: <a href="chair.html">open the chair's screen</a>.</p>${sim?'<div class="ruling">Test mode: the password is “test”.</div>':''}${SY.role==='chair'?'<div class="ruling bad">This device is signed in as the chair. Sign in as the secretary or admin to use the desk.</div>':''}<label class="fld">Sign in as<select id="g-role"><option value="secretary">Secretary</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="g-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="g-pw" type="password" autocomplete="current-password" required></label><div class="row"><button class="pri" type="submit">Sign in</button>${hasLock()?'<button type="button" data-act="gateoffline">Work offline (same password)</button>':''}</div><p class="warn" id="g-err">${SY.error?(hasLock()?'Couldn\'t reach the sharing service. You can work offline: type the password and choose Work offline.':'Couldn\'t reach the sharing service. Check the internet connection.'):''}</p>${hasLock()?'':'<p class="hint">Working offline is only possible on a device where the secretary has signed in before.</p>'}</form>`;}
+// Shown on a public web address when the database isn't connected yet.
+function soloHTML(){return `<div class="sheet"><h2>Not connected yet</h2><p>This desk isn't connected to its database yet, so it can't check who is signing in. Until it is, it won't open on a public web address.</p><p class="hint">To connect it, follow step 5 of the setup guide. To try it out meanwhile, use <a href="?test=1">test mode</a>.</p><div class="row"><button type="button" data-act="wipe">Clear everything saved in this browser</button></div></div>`;}
+var gateT0=Date.now();
+function renderGate(){const g=$('#gate');if(!g)return;const show=!isSecRole();g.hidden=!show;if(!show){g.innerHTML='';return}
+ if(!SY||SY.mode==='solo'){if(!g.querySelector('.sheet'))g.innerHTML=soloHTML();return}
+ // Briefly show "Connecting…" while the sign-in is checked; after a few seconds, the sign-in form.
+ if(!SY.authReady&&!SY.error&&Date.now()-gateT0<6000){if(!g.querySelector('.connecting')){g.innerHTML='<div class="sheet connecting"><h2>Connecting…</h2><p class="hint">Checking your sign-in.</p></div>';setTimeout(renderGate,6100);}return}
  if(!g.querySelector('#gateform'))g.innerHTML=gateHTML();}
 // Updates the Live chip, the check-ins and the requests without redrawing the whole page.
-function renderLive(){const lc=$('#livechip');if(!lc)return;
+function renderLive(){const lc=$('#livechip');if(!lc)return;if(!isSecRole()){lc.innerHTML='<b>Locked</b>sign in';lc.className='no';return;}
  lc.innerHTML=!SY||SY.mode==='solo'?'<b>Not shared</b>this device only':SY.mode==='sim'?'<b>Test mode</b>links':canShare()?(liveErr?'<b>Sharing error</b>tap for details':navigator.onLine?'<b>Live</b>links':'<b>Offline</b>saving here'):'<b>Offline</b>not signed in';
  lc.className=canShare()&&(SY.mode==='sim'||navigator.onLine)&&!liveErr?'':'no';
  const n=pendingChk().length,cc=$('#chkchip');if(cc){cc.hidden=!n;cc.className='no';cc.innerHTML=`<b>${n} to confirm</b>checked in on the app`;}
  const rb=$('#reqbox');if(rb)rb.innerHTML=reqHTML();
  document.querySelectorAll('.chkslot').forEach(x=>{if(!x.contains(document.activeElement))x.innerHTML=chkHTML()});}
-if(SY)SY.onAuth(()=>{renderGate();renderLive();if(canShare())startLive();});
+if(SY)SY.onAuth(()=>{render();renderLive();if(canShare())startLive();});
 window.addEventListener('online',()=>{renderLive();publish(true)},SIG);window.addEventListener('offline',renderLive,SIG);
 
 // ---------- events ----------
@@ -1499,6 +1535,7 @@ document.addEventListener('click',e=>{try{onClick(e)}catch(err){showErr('click',
 function onClick(e){
  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
  const a=b.dataset.act,m=M(),mo=top();
+ if(!isSecRole()&&!['gateoffline','wipe'].includes(a))return;
  const go={
   noop(){},
   reqdo(){doCmd({act:'req',op:b.dataset.op,id:b.dataset.id})},
@@ -1506,8 +1543,9 @@ function onClick(e){
   chkno(){const c=CHK.find(x=>x.uid===b.dataset.uid);act(()=>{m.rejected[b.dataset.uid]=c?c.at:1;delete m.confirm[b.dataset.uid]})},
   links(){linksSheet()},
   copylink(){navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('Link copied')).catch(()=>toast('Copy blocked: select the link instead'))},
-  signout(){closeSheet();liveOn=false;SY&&SY.signOut()},
-  gateoffline(){offlineOK=true;renderGate();renderLive()},
+  signout(){closeSheet();liveOn=false;offlineOK=false;SY&&SY.signOut();render()},
+  gateoffline(){const pw=$('#g-pw')?.value||'',er=$('#g-err');if(!pw){if(er)er.textContent='Type the password first.';return}checkLock(pw).then(ok=>{if(ok){offlineOK=true;render();renderLive();toast('Working offline on this device')}else if(er)er.textContent='Wrong password.'})},
+  wipe(){wipeDevice()},
   restorebak(){SY.get('backup/state').then(d=>{const st=SY.unpack(d);if(!st||!st.m)return toast('No backup found');if(!confirm('Replace this device\'s meeting with the online backup of “'+st.m.title+'” ('+st.m.date+')? Undo can bring this one back.'))return;closeSheet();act(()=>{S=st});toast('Restored from backup')}).catch(e=>toast('Couldn\'t read the backup: '+(e.code||e.message)))},
   docview(){viewDoc(b.dataset.id)},
   docdel(){act(()=>{const it=M().agenda.find(x=>x.id===b.dataset.item);if(it)it.docs.splice(+b.dataset.j,1)})},

@@ -13,6 +13,7 @@
 .say{border-left:6px solid var(--gold);background:var(--pan);border-radius:0 12px 12px 0;padding:14px 18px}
 .say .lab{font-size:13px;font-weight:700;color:var(--goldT);text-transform:uppercase;letter-spacing:.04em}
 .say p{font-family:Newsreader,Georgia,serif;font-size:clamp(24px,2.8vw,34px);line-height:1.25;margin:4px 0 0}
+.say p.land{font-size:clamp(22px,2.4vw,28px);line-height:1.4}
 .say .q{font-size:clamp(17px,1.8vw,20px);color:var(--mut);margin-top:8px;font-family:Inter,sans-serif}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .spnow{border:2px solid var(--gold);border-radius:12px;padding:12px}
@@ -71,9 +72,15 @@ function timers(){
  if(!V)return '';const now=Date.now()+skew,run=V.started&&!V.adjourned;
  const el=run&&V.startedAt?(now-V.startedAt)/1000:0,ie=run&&V.itemAt?(now-V.itemAt)/1000:0,lim=V.item.mins*60,left=V.endAt?(V.endAt-now)/60000:null;
  const lt=left==null?'No limit':left>0?(left>=60?Math.floor(left/60)+'h '+String(Math.floor(left%60)).padStart(2,'0')+'m':mmss(left*60))+' left':'Time is up';
- return `<div class="tbox"><span>Meeting</span><b>${run?(el>=3600?Math.floor(el/3600)+':'+mmss(el%3600).padStart(5,'0'):mmss(el)):V.adjourned?'Ended':'Not started'}</b></div><div class="tbox ${run&&left!=null&&left<=10?'over':''}"><span>${V.end?'Ends by '+esc(V.end):'Time limit'}</span><b>${run?esc(lt):'—'}</b></div><div class="tbox ${lim&&ie>lim?'over':''}"><span>This item${lim?' · '+V.item.mins+' min':''}</span><b>${run?mmss(ie):'—'}</b></div>`;
+ const de=V.debateEnd,dl=de?(de-now)/1000:0;
+ return `${de&&run?`<div class="tbox ${dl<=60?'over':''}"><span>Debate</span><b>${dl>0?mmss(dl)+' left':'Time is up'}</b></div>`:''}<div class="tbox"><span>Meeting</span><b>${run?(el>=3600?Math.floor(el/3600)+':'+mmss(el%3600).padStart(5,'0'):mmss(el)):V.adjourned?'Ended':'Not started'}</b></div><div class="tbox ${run&&left!=null&&left<=10?'over':''}"><span>${V.end?'Ends by '+esc(V.end):'Time limit'}</span><b>${run?esc(lt):'—'}</b></div><div class="tbox ${lim&&ie>lim?'over':''}"><span>This item${lim?' · '+V.item.mins+' min':''}</span><b>${run?mmss(ie):'—'}</b></div>`;
 }
-function tick(){const t=$('#timers');if(t)t.innerHTML=timers();const s=$('#sptimer');if(s&&V&&V.speakers&&V.speakers.cur)s.textContent=mmss((Date.now()+skew-V.speakers.cur.t0)/1000);}
+let upShown=false;
+function tick(){const t=$('#timers');if(t)t.innerHTML=timers();
+ // Speaker's time, against the per-speaker limit if one is in force
+ const s=$('#sptimer');if(s&&V&&V.speakers&&V.speakers.cur){const e=(Date.now()+skew-V.speakers.cur.t0)/1000,L=V.speakers.limit;s.textContent=mmss(e)+(L?' / '+mmss(L):'');s.style.color=L&&e>L?'var(--goldT)':'';}
+ // Redraw once when the debate time runs out, so the line to say changes
+ const up=!!(V&&V.debateEnd&&Date.now()+skew>=V.debateEnd);if(up!==upShown){upShown=up;render();}}
 setInterval(tick,1000);
 
 // The line for the chair to say now, in large type.
@@ -82,6 +89,9 @@ function sayBox(){
  if(V.adjourned)return `<div class="say"><div class="lab">Say</div><p>“There being no further business, this meeting is adjourned.”</p></div>`;
  if(V.recess)return `<div class="say"><div class="lab">In recess</div><p>${esc(V.recess)}</p></div>`;
  if(V.vote){const p=V.vote.prompts[V.vote.step]||{};return `<div class="say"><div class="lab">Ask now</div><p>“${esc(p.script||'')}”</p><div class="q">${esc(V.vote.question)}</div></div>`;}
+ // Land acknowledgement: the full text, for the chair to read
+ if(!t&&V.item.land)return `<div class="say"><div class="lab">Read</div><p class="land">${esc(V.item.land)}</p></div>`;
+ if(t&&t.stage==='debate'&&V.debateEnd&&Date.now()+skew>=V.debateEnd)return `<div class="say"><div class="lab">Say</div><p>“The time for debate has expired. We'll now vote on the question.”</p></div>`;
  const s=t?V.stageScript:V.item.script;
  return s?`<div class="say"><div class="lab">Say</div><p>${esc(s)}</p></div>`:'';
 }
@@ -94,6 +104,7 @@ function stageButtons(t){
  case 'ruling':if(t.k==='point')return `<div class="actions"><button class="pri big" data-c="rule" data-x="well taken">Point well taken</button><button class="big" data-c="rule" data-x="not well taken">Not well taken</button></div><p class="hint">After the ruling, any member can appeal it.</p>`;
   if(t.k==='privilege')return `<div class="actions"><button class="pri big" data-c="rule" data-x="granted">Granted</button><button class="big" data-c="rule" data-x="not granted">Not granted</button></div>`;
   return `<div class="actions"><button class="pri big" data-c="rule" data-x="agenda resumed">Return to the agenda</button><button class="big" data-c="ordersvote">Members want to continue (2/3rds vote)</button></div>`;
+ case 'resolve':return `<p class="hint">${t.k==='point'?'Correct the problem now, then return to business.':'Deal with it now (for example, fix the sound or repeat what was said), then return to business.'}</p><div class="actions"><button class="pri big" data-c="resolved">Done: back to business</button>${t.k==='point'&&V.floor.length>1?'<button class="big" data-c="resolved" data-op="strike">The motion below is out of order: remove it</button>':''}</div>`;
  case 'answer':return `<div class="actions"><button class="pri big" data-c="answered">Answered</button></div>`;
  case 'consent':return `<p class="hint">“Is there any objection?”</p><div class="actions"><button class="pri big" data-c="uc">No objection: withdrawn</button><button class="big" data-c="tovote">Someone objects: vote</button></div>`;
  }
@@ -103,7 +114,7 @@ function stageButtons(t){
 function floorHTML(){
  if(!V.floor.length)return '';
  const [t,...rest]=V.floor;
- return `<section><h2 style="font-size:22px;margin-bottom:8px">On the floor</h2><div class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span><span class="chip">${t.debatable?'Debatable':'Not debatable'}</span>${t.closed?'<span class="chip m">Debate closed</span>':''}${t.limit?`<span class="chip">Limit: ${esc(t.limit)}</span>`:''}</div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&'Moved by '+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${stageButtons(t)}</div>${rest.map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}</section>`;
+ return `<section><h2 style="font-size:22px;margin-bottom:8px">On the floor</h2><div class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span><span class="chip">${t.debatable?'Debatable':'Not debatable'}</span>${t.closed?'<span class="chip m">Debate closed</span>':''}${t.limit?`<span class="chip">Limit: ${esc(t.limit)}</span>`:''}</div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&(['point','privilege','inquiry','info','orders'].includes(t.k)?'Raised by ':'Moved by ')+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${stageButtons(t)}</div>${rest.map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}</section>`;
 }
 // The vote: each count as the secretary enters it, and the result so far.
 function voteHTML(){
@@ -116,9 +127,11 @@ function itemHTML(){
  const nav=[];
  if(V.can.call)nav.push('<button class="pri big" data-c="callorder">Call the meeting to order</button>');
  if(V.can.next)nav.push(`<button class="pri big" data-c="next" data-cur="${V.cur}">Next: ${esc(V.nextT)} →</button>`);
- if(V.can.adjourn)nav.push('<button class="pri big" data-c="declareadj">Declare the meeting adjourned</button>');
+ if(V.can.adjourn)nav.push(`<button class="${V.item.type==='adjourn'?'pri ':''}big" data-c="declareadj">${V.item.type==='adjourn'?'Declare the meeting adjourned':'Time is up: declare the meeting adjourned'}</button>`);
+ // Next is held back until the item's decision has happened; if nobody moves the motion, say so for the minutes
+ if(V.can.notmoved)nav.push(`<button class="big" data-c="notmoved" data-cur="${V.cur}">${V.item.type==='camera'?'Nobody moved to go in camera':'Nobody moved it'}</button>`);
  if(V.can.resume)nav.push('<button class="pri big" data-c="resume">Resume the meeting</button>');
- return `<section class="box"><div class="kind">Item ${V.cur+1} of ${n} · ${esc(V.item.kind)}${V.camera?' <span class="chip m">In camera</span>':''}</div><h2 style="font-size:clamp(24px,3vw,32px);margin:2px 0 6px">${esc(V.item.t)}</h2>${!V.started&&V.item.type==='order'&&!V.quorum.met?'<p class="warn">No quorum yet. The secretary is taking attendance.</p>':''}${nav.length?`<div class="actions">${nav.join('')}</div>`:''}${V.floor.length&&V.agenda[V.cur+1]?'<p class="hint">Next item is available once the floor is clear.</p>':''}</section>`;
+ return `<section class="box"><div class="kind">Item ${V.cur+1} of ${n} · ${esc(V.item.kind)}${V.camera?' <span class="chip m">In camera</span>':''}</div><h2 style="font-size:clamp(24px,3vw,32px);margin:2px 0 6px">${esc(V.item.t)}</h2>${!V.started&&V.item.type==='order'&&!V.quorum.met?'<p class="warn">No quorum yet. The secretary is taking attendance.</p>':''}${V.open&&!V.floor.length?`<p class="warn" style="margin:6px 0 0">${esc(V.open)} Next is available once it has been.</p>`:''}${nav.length?`<div class="actions">${nav.join('')}</div>`:''}${V.floor.length&&V.agenda[V.cur+1]?'<p class="hint">Next item is available once the floor is clear.</p>':''}</section>`;
 }
 // Requests from members' phones: recognize, rule out of order, or clear.
 function reqHTML(){
@@ -146,7 +159,7 @@ function render(){
  const ae=document.activeElement,typed=ae&&ae.id==='spn'?ae.value:'';
  if(!V){$('#app').innerHTML=`<div class="sheet"><h2>Waiting for the secretary</h2><p>No meeting has been shared yet. It appears here as soon as the secretary signs in on their desk.</p></div>`;return;}
  $('#sub').textContent=V.title+' · '+new Date(V.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});
- const q=$('#qpill');q.className='pill'+(V.quorum.met?'':' no');q.innerHTML=`<b>${V.quorum.met?'Quorum met':'No quorum'}</b>${V.quorum.vp} voting · ${V.quorum.need} needed`;
+ const q=$('#qpill');q.className='pill'+(V.quorum.met?'':' no');q.innerHTML=`<b>${V.quorum.met?'Quorum met':'No quorum'}</b>${V.quorum.vp} voting · ${esc(V.quorum.text||V.quorum.need+' needed')}`;
  const lr=V.lastResult&&!V.floor.length?`<section class="result"><div class="kind">Last decision · ${esc(V.lastResult.t)}</div><div style="font-weight:700;font-size:18px">${esc(V.lastResult.res)}: ${esc(V.lastResult.title)}</div>${V.lastResult.text?`<div>${esc(V.lastResult.text)}</div>`:''}<div class="hint">${esc(V.lastResult.sub)}</div></section>`:'';
  const ru=V.lastRuling&&!V.floor.length?`<div class="ruling"><b>Last ruling:</b> ${esc(V.lastRuling)}. A member may appeal it now.</div>`:'';
  $('#app').innerHTML=`${V.camera?'<div class="banner red">In camera. Guests have left.</div>':''}<div class="grid"><div class="col"><div class="timers" id="timers">${timers()}</div>${sayBox()}${itemHTML()}${floorHTML()}${voteHTML()}${ru}${lr}</div><div class="col">${reqHTML()}${spkHTML()}${menuHTML()}${agendaHTML()}</div></div>`;
@@ -160,7 +173,8 @@ document.addEventListener('click',e=>{
  if(top)x.moId=top.id;
  if(c==='req'){x.id=b.dataset.id;x.op=b.dataset.op;delete x.moId;}
  if(c==='rule')x.x=b.dataset.x;
- if(c==='next')x.cur=+b.dataset.cur;
+ if(c==='resolved')x.op=b.dataset.op||'';
+ if(c==='next'||c==='notmoved')x.cur=+b.dataset.cur;
  if(c==='spkdel'){x.i=+b.dataset.i;x.name=b.dataset.name;}
  send(c,x,b);
 });
