@@ -64,6 +64,7 @@ let P=null,me=null,mine=[],mineAll=[],skew=0,form='',editing=false,subs=[];
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
 if(SCREEN){document.body.classList.add('screen');document.title='GSU Meeting · Public screen';}
 // Remembers this person's name and role on this device for next time.
+let pickSel='';
 let seenAt=0;try{seenAt=+localStorage.getItem('gsu-seen')||0}catch(e){}
 let saved={};try{saved=JSON.parse(localStorage.getItem('gsu-me')||'{}')}catch(e){}
 
@@ -106,7 +107,7 @@ function floorHTML(big){
 // During a vote: what the chair is asking, and how to vote (hands up, in the room or on the call).
 function voteHTML(scr){
  const v=P.vote;if(!v)return '';const p=v.prompts[v.step]||{};
- return `<section class="votebox"><div class="kind" style="justify-content:center">Vote in progress · ${esc(v.rule)}</div><div class="${scr?'big-ask':'p'}">“${esc(p.script||'')}”</div><p style="margin:4px 0 10px">${P.format==='online'?'Raise your hand on the call.':P.format==='hybrid'?'Raise your hand in the room, or on the call if you are online.':'Raise your hand.'}</p>${scr?v.prompts.map((x,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(x.label)}</span><b>${i<=v.step?x.val:''}</b></div>`).join(''):''}</section>`;
+ return `<section class="votebox"><div class="kind" style="justify-content:center">Vote in progress · ${esc(v.rule)}</div><div class="${scr?'big-ask':'p'}">“${esc(p.script||'')}”</div><p style="margin:4px 0 10px">${P.format==='online'?'Raise your hand on the call.':P.format==='hybrid'?'Raise your hand in the room, or on the call if you are online.':'Raise your hand.'}</p>${!scr&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)?`<button class="sm" data-a="division" ${mine.some(r=>r.k==='division')?'disabled':''} style="margin-bottom:8px">${mine.some(r=>r.k==='division')?'Division called':'Call for a division (doubt the result)'}</button>`:''}${scr?v.prompts.map((x,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(x.label)}</span><b>${i<=v.step?x.val:''}</b></div>`).join(''):''}</section>`;
 }
 // The last decision, shown when nothing is on the floor.
 function resultHTML(){const r=P.lastResult;if(!r||(P.floor&&P.floor.length))return '';return `<section class="result"><div class="kind">Last decision · ${esc(r.t)}</div><div class="verdict ${r.y?'y':'n'}" style="font-size:${SCREEN?'':'26px'}">${esc(r.res)}</div><div style="font-weight:600">${esc(r.title)}</div>${r.text?`<div>${esc(r.text)}</div>`:''}<div class="hint">${esc(r.sub)}</div></section>`;}
@@ -123,7 +124,7 @@ function rulingHTML(){if(!P.lastRuling||(P.floor&&P.floor.length))return '';cons
  const can=!SCREEN&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)&&ap&&!ap.why;const pending=mine.some(r=>r.k==='appeal');
  return `<section class="box"><div class="kind">The chair has ruled</div><div style="font-weight:600;font-size:${SCREEN?'26px':'17px'}">${esc(P.lastRuling)}</div>${can?`<p class="hint">Any member can appeal a ruling of the chair, but only straight away. The meeting then votes on whether to uphold it.</p><button data-a="appeal" ${pending?'disabled':''}>${pending?'Appeal sent to the chair':'Appeal the ruling'}</button>`:''}</section>`;}
 // The agenda with the current item marked, for the side column (laptops) or the fold-out (phones).
-function agendaList(){return `<ol class="agl">${(P.agenda||[]).map((a,i)=>{const now=i===P.cur&&!P.adjourned;return `<li class="${now?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}${now?' <span class="chip g">Now</span>':a.post?' <span class="hint" style="margin:0">postponed</span>':a.done?' <span class="hint" style="margin:0">✓</span>':''}</span></li>`}).join('')}</ol>`;}
+function agendaList(){return `<ol class="agl">${(P.agenda||[]).map((a,i)=>{const now=i===P.cur&&!P.adjourned;return `<li class="${now?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}${now?' <span class="chip g">Now</span>':a.tab?' <span class="hint" style="margin:0">tabled</span>':a.post?' <span class="hint" style="margin:0">postponed</span>':a.done?' <span class="hint" style="margin:0">✓</span>':''}</span></li>`}).join('')}</ol>`;}
 function itemHead(){return `<section><div class="kind">Item ${P.cur+1} of ${P.agenda.length} · ${esc(P.item.kind)}</div><h2 style="font-size:${SCREEN?'':'26px'};margin-top:2px">${esc(P.item.t)}</h2></section>${P.item.land?`<p class="landack">${esc(P.item.land)}</p>`:''}`;}
 function reqLabel(r){const mk=(P.mk||[]).find(x=>x.k===r.k);return r.type==='speak'?'Asked to speak':r.type==='second'?'Seconded the motion':r.type==='point'?(mk?mk.n:'Point'):'Motion: '+(mk?mk.n:'');}
 // Buttons: ask to speak, second, make a motion, raise a point; and requests still waiting.
@@ -133,7 +134,7 @@ function actionsHTML(){
  const hasSpeak=mine.some(r=>r.type==='speak'),hasSecond=t&&mine.some(r=>r.type==='second'&&r.moId===t.id);
  const canSecond=t&&t.stage==='second'&&!!t.mover&&t.mover!==me.name&&!hasSecond&&me.role!=='guest'&&me.role!=='nonvoting';
  let f='';
- if(form==='motion'){const L=(P.mk||[]).filter(x=>!x.point);f=`<form class="form" id="mf"><h3 style="font-size:21px;margin-bottom:6px">Make a motion</h3><label class="fld">Kind<select id="mk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}${x.why?' (not in order now)':''}</option>`).join('')}</select></label><p class="hint" id="mkwhy"></p><div class="two" id="mlimw" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fld">Minutes per speaker<input id="mlspk" type="number" min="0.5" step="0.5" inputmode="decimal"></label><label class="fld">Debate closes after (minutes)<input id="mltot" type="number" min="1" inputmode="numeric"></label></div><label class="fld" id="mminsw" hidden>Extend the meeting by (minutes)<input id="mmins" type="number" min="1" max="480" value="30" inputmode="numeric"></label><label class="fld" id="mtw">Wording<textarea id="mt" maxlength="2000" placeholder="That the GSU…"></textarea><span class="hint" style="font-weight:400" id="mthint">Write it exactly as you want it recorded.</span></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
+ if(form==='motion'){const L=(P.mk||[]).filter(x=>!x.point);f=`<form class="form" id="mf"><h3 style="font-size:21px;margin-bottom:6px">Make a motion</h3><label class="fld">Kind<select id="mk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}${x.why?' (not in order now)':''}</option>`).join('')}</select></label><p class="hint" id="mkwhy"></p><div class="two" id="mlimw" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fld">Minutes per speaker<input id="mlspk" type="number" min="0.5" step="0.5" inputmode="decimal"></label><label class="fld">Debate closes after (minutes)<input id="mltot" type="number" min="1" inputmode="numeric"></label></div><label class="fld" id="mpickw" hidden>Which one<select id="mpick"></select></label><label class="fld" id="mminsw" hidden>Extend the meeting by (minutes)<input id="mmins" type="number" min="1" max="480" value="30" inputmode="numeric"></label><label class="fld" id="mtw">Wording<textarea id="mt" maxlength="2000" placeholder="That the GSU…"></textarea><span class="hint" style="font-weight:400" id="mthint">Write it exactly as you want it recorded.</span></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
  if(form==='point'){const L=(P.mk||[]).filter(x=>x.point);f=`<form class="form" id="pf"><h3 style="font-size:21px;margin-bottom:6px">Raise a point</h3><label class="fld">Kind<select id="pk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></label><label class="fld">What is it about? (optional)<input id="pt" maxlength="500"></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
  const voteNote=st==='confirmed'||me.role==='guest'||me.role==='nonvoting'?'':'';
  const mv=P.item.moveText&&!mine.some(r=>r.type==='motion'&&r.text===P.item.moveText)?`<button class="gold" data-a="moveapprove" style="grid-column:1/-1">${P.item.type==='agenda'?'Move to approve the agenda':P.item.type==='adjourn'?'Move to adjourn':'Move to approve the minutes'}</button>`:'';
@@ -166,7 +167,9 @@ function render(){
  tick();
 }
 // When the kind of motion changes: say whether it's in order, and what to write.
-function mkChanged(){const k=$('#mk').value,x=(P.mk||[]).find(y=>y.k===k)||{};$('#mminsw').hidden=k!=='extend';$('#mlimw').hidden=k!=='limit';$('#mtw').hidden=k==='extend'||k==='limit';$('#mkwhy').innerHTML=x.why?'<span class="warn">Not in order right now:</span> '+esc(x.why)+' You can still send it; the chair decides.':'';
+function mkChanged(){const k=$('#mk').value,x=(P.mk||[]).find(y=>y.k===k)||{};const pk=k==='taketable'?(P.picks||{}).tabled:k==='reconsider'?(P.picks||{}).votes:k==='rescind'?((P.picks||{}).votes||[]).filter(x=>x.y):null;
+ $('#mpickw').hidden=!pk;if(pk){const cur=$('#mpick').value||pickSel;$('#mpick').innerHTML=pk.length?pk.map(x=>`<option value="${esc(x.v)}">${esc(x.l)}</option>`).join(''):'<option value="">Nothing to choose from</option>';if(cur)$('#mpick').value=cur;}
+ $('#mminsw').hidden=k!=='extend';$('#mlimw').hidden=k!=='limit';$('#mtw').hidden=k==='extend'||k==='limit'||!!pk;$('#mkwhy').innerHTML=x.why?'<span class="warn">Not in order right now:</span> '+esc(x.why)+' You can still send it; the chair decides.':'';
  const t=P.floor&&P.floor[0],mt=$('#mt');if(k==='amend'&&t&&!mt.value)mt.value=t.text;$('#mthint').textContent=k==='amend'?'Write the motion as it would read if amended.':k==='refer'?'Which committee, and when should it report?':k==='postpone'?'Postpone to when?':k==='divq'?'One part per line.':'Write it exactly as you want it recorded.';}
 // Sends a request to the chair.
 // Forgets this person on this device: saved name and dismissed notices.
@@ -179,7 +182,7 @@ async function leaveMeeting(){const sim=SY.mode==='sim';
  forgetMe();try{if(sim)sessionStorage.removeItem('gsu-sim-uid');else await SY.signOut();}catch(e){}
  location.replace('index.html'+(sim?'?test=1':''));}
 function req(type,extra){if(!me)return;return SY.add('requests',{uid:SY.uid,mid:P.mid,type,name:me.name,at:Date.now(),...extra}).then(()=>toast('Sent to the chair')).catch(e=>toast('Couldn\'t send: '+(e.code||e.message)));}
-document.addEventListener('change',e=>{if(e.target.id==='cr')$('#pxw').hidden=e.target.value!=='proxy';if(e.target.id==='mk')mkChanged();});
+document.addEventListener('change',e=>{if(e.target.id==='mpick')pickSel=e.target.value;if(e.target.id==='cr')$('#pxw').hidden=e.target.value!=='proxy';if(e.target.id==='mk')mkChanged();});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,t=P&&P.floor&&P.floor[0];
  if(a==='speak'){b.disabled=true;req('speak',{});}
  if(a==='second'&&t){b.disabled=true;req('second',{moId:t.id,k:t.k});}
@@ -192,6 +195,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='extendform'){form='motion';render();const k=$('#mk');if(k){k.value='extend';mkChanged();}$('#mmins')&&$('#mmins').focus();}
  if(a==='forget'){e.preventDefault();forgetMe();saved={};['cn','cpos'].forEach(id=>{const x=$('#'+id);if(x)x.value=''});render();}
  if(a==='leave'){if(!confirm('Leave the meeting and remove your name from this device?'))return;b.disabled=true;leaveMeeting();}
+ if(a==='division'){b.disabled=true;req('point',{k:'division',text:'Doubts the result: retake the vote as a count'});}
  if(a==='seen'){seenAt=+b.dataset.at;try{localStorage.setItem('gsu-seen',seenAt)}catch(x){}render();}
  if(a==='appeal'){b.disabled=true;req('motion',{k:'appeal',text:''});}
  if(a==='canceledit'){editing=false;render();}
@@ -203,6 +207,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
   try{localStorage.setItem('gsu-me',JSON.stringify({name:d.name,role:d.role,proxyFor:d.proxyFor,pos:d.pos}));saved=d}catch(x){}
   editing=false;document.activeElement.blur();SY.set('checkins/'+SY.uid,d).then(()=>toast('Checked in')).catch(x=>toast('Couldn\'t check in: '+(x.code||x.message)));me=d;render();}
  if(id==='mf'&&$('#mk').value==='limit'){const a=+$('#mlspk').value||0,b=+$('#mltot').value||0;if(!(a>0||b>0))return toast('Give the minutes per speaker, the total, or both');const p=[];if(a)p.push('each speaker have '+a+' minute'+(a==1?'':'s'));if(b)p.push('debate close after '+b+' more minute'+(b==1?'':'s'));document.activeElement.blur();form='';req('motion',{k:'limit',text:'That '+p.join(', and that ')+'.'});render();return;}
+ if(id==='mf'&&['taketable','reconsider','rescind'].includes($('#mk').value)){const k=$('#mk').value,sel=$('#mpick');if(!sel.value)return toast('There is nothing to choose from right now');document.activeElement.blur();form='';req('motion',{k,text:sel.selectedOptions[0].text,moId:'pick:'+sel.value});render();return;}
  if(id==='mf'){const k=$('#mk').value,text=k==='extend'?'Extend the meeting by '+Math.max(1,Math.round(+$('#mmins').value||30))+' minutes':$('#mt').value.trim();if(!text&&['main','amend','refer','postpone','divq','suspend','fixtime','limit'].includes(k))return toast('Write the wording first');document.activeElement.blur();form='';req('motion',{k,text});render();}
  if(id==='pf'){const k=$('#pk').value,text=$('#pt').value.trim();document.activeElement.blur();form='';req('point',{k,text});render();}
 });

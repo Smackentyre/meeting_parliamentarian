@@ -64,6 +64,8 @@ nav a.on{background:#fff;color:var(--mar)}
 .rail .t{font-weight:500}
 .rail .st{font-size:13px;color:var(--mut);white-space:nowrap}
 .rail .rs{grid-column:2/4;font-size:13px;color:var(--mut)}
+.rail li{display:flex;align-items:stretch}.rail li>button:first-child{flex:1}
+.rail .railmore{min-height:0;border:0;border-radius:0;padding:0 10px;color:var(--mut);background:transparent;font-size:18px}
 .rail li button.done .t{color:var(--mut)}
 .rail li button.done{border-left-color:var(--marT)}
 .rail li button.cur{border-left-color:var(--gold);background:var(--pan)}
@@ -483,7 +485,7 @@ function inOrder(k,tid){
  const b=B[k];
  if(b.c==='bring'){
   if(t)return 'Only when nothing is on the floor.';
-  if(k==='taketable'&&!m.tabled.length)return 'Nothing has been tabled.';
+  if(k==='taketable'&&!m.tabled.length&&!(m.tabledItems||[]).length)return 'Nothing has been tabled.';
   if(k==='reconsider'&&!m.log.some(l=>l.snap))return 'No votes at this meeting to reconsider.';
   if(k==='rescind'&&!m.log.some(l=>l.snap&&l.y&&!l.rescinded))return 'Nothing has been adopted at this meeting. (For older decisions, make a main motion to rescind.)';
   return '';
@@ -499,7 +501,7 @@ function inOrder(k,tid){
  }
  // With nothing on the floor, "postpone to a set time" postpones the agenda item being dealt with
  // (a report, discussion, other business, or a prepared motion not yet moved).
- if(!t&&k==='postpone'){const it=curItem();return it&&!it.done&&!['order','land','agenda','minutes','adjourn','camera'].includes(it.type)?'':'There needs to be a main motion on the floor, or a report or discussion item under way.';}
+ if(!t&&(k==='postpone'||k==='table')){const it=curItem();return it&&!it.done&&!['order','land','agenda','minutes','adjourn','camera'].includes(it.type)?'':'There needs to be a main motion on the floor, or a report or discussion item under way.';}
  if(!t)return b.c==='sub'?'There needs to be a main motion on the floor.':'';
  if(k==='amend')return amendable(t)?'':(t.k==='amend'?'Only two levels of amendment are allowed.':'The motion on the floor can\'t be amended.');
  if(b.r<=rank(t))return '"'+tname(t)+'" outranks it and is pending. Deal with that first.';
@@ -570,7 +572,10 @@ function finish(mo,ok){
  }
  switch(mo.k){
   case 'amend':if(t){t.text=mo.text;t.amended=true;t.justAmended=true;if(mo.agApply){t.agApply=1;if(mo.agSnap)t.agSnap=mo.agSnap;}}break;
-  case 'table':if(main){main.stage=main.seconder?'debate':'second';main.closed=false;m.tabled.push(main);m.stack=[]}break;
+  case 'table':if(!main&&mo.itemTable){const it=m.agenda.find(x=>x.id===mo.itemTable);if(it){it.done=true;it.tabled=true;
+    (m.tabledItems=m.tabledItems||[]).push({id:it.id,t:it.t||ITYPES[it.type]});ev('Item laid on the table: '+(it.t||ITYPES[it.type]));
+    if(m.agenda[m.cur]===it&&m.cur<m.agenda.length-1){m.cur++;m.itemAt=Date.now();}}break;}
+   if(main){main.stage=main.seconder?'debate':'second';main.closed=false;m.tabled.push(main);m.stack=[]}break;
   case 'postpone':if(!main&&mo.itemPost){const it=m.agenda.find(x=>x.id===mo.itemPost);if(it){it.done=true;it.postponedTo=mo.when;
     (m.postponedItems=m.postponedItems||[]).push({t:it.t||ITYPES[it.type],when:mo.when,type:it.type,text:it.text||''});ev('Item postponed: '+(it.t||ITYPES[it.type]),'To '+mo.when+'.');
     if(m.agenda[m.cur]===it&&m.cur<m.agenda.length-1){m.cur++;m.itemAt=Date.now();}}break;}
@@ -585,7 +590,9 @@ function finish(mo,ok){
   case 'adjourn':adjournNow('On a motion to adjourn.');break;
   case 'recess':m.recess=mo.text||'short break';break;
   case 'extend':{const mins=extMins(mo.text)||+mo.mins||30;m.end=addMin(m.end||'20:00',mins);ev('Meeting extended by '+mins+' minutes, to '+fmtT(m.end));break}
-  case 'taketable':{const it=m.tabled.splice(mo.pick,1)[0];if(it)m.stack.push(it);break}
+  case 'taketable':{if(mo.pickItem){const k2=m.agenda.findIndex(x=>x.id===mo.pickItem);m.tabledItems=(m.tabledItems||[]).filter(x=>x.id!==mo.pickItem);
+    if(k2>=0){const it=m.agenda[k2];it.done=false;it.tabled=false;m.cur=k2;m.itemAt=Date.now();ev('Item taken from the table: '+(it.t||ITYPES[it.type]));}break;}
+   const it=m.tabled.splice(mo.pick,1)[0];if(it)m.stack.push(it);break}
   case 'reconsider':{const l=m.log[mo.pick];if(l&&l.snap)m.stack.push({...l.snap,id:nid(),stage:'debate',v:{a:0,n:0,ab:0,cv:''}});break}
   case 'rescind':{const l=m.log[mo.pick];if(l)l.rescinded=true;break}
  }
@@ -602,6 +609,11 @@ function record(how){
   let sub=uc?'By unanimous consent.':mo.k==='appeal'?`Uphold ${p.a}, overrule ${p.n}, abstaining ${p.ab}. A majority or a tie upholds the chair.`:`For ${p.a}, against ${p.n}, abstaining ${p.ab}${mo.v.cv&&chairVoting()?' (includes the chair\'s vote)':''}. Needs ${ruleLabel(mo).charAt(0).toLowerCase()+ruleLabel(mo).slice(1)}.`;
   if(mo.excused&&mo.excused.length)sub+=' Left the room for the vote (19.4): '+mo.excused.map(nameOf).join(', ')+'.';
   logMotion(mo,verdictWords(mo,ok),ok,sub);
+  // The chair overruled on appeal: what the chair rejected comes back.
+  if(mo.k==='appeal'&&!ok&&!uc){
+   if(mo.ruledReq){const r=mo.ruledReq;M().stack.splice(M().stack.indexOf(mo),1);if(r.type==='speak'){addSpeaker(r.name);}else{const F={'#f-text':r.text||'','#f-mover':r.name||'','#f-type':'ord','#f-scope':'one','#f-mins':'30'};const nm=makeMotion(r.k,id=>F[id]||'',{});if(nm){nm.reqUid=r.uid;if(nm.k==='withdraw')nm.mover=r.name;}}M().stack.push(mo);if(r.uid)notify(r.uid,'On appeal, the meeting overruled the chair: your '+(r.k==='main'?'motion':'request')+' is back on the floor.');}
+   else if(mo.ruledPoint){const p=mo.ruledPoint;p.stage='resolve';p.ruling=p.k==='point'?'well taken':'granted';M().stack.splice(M().stack.indexOf(mo),0,p);}
+  }
   const itBefore=curItem();
   finish(mo,ok);
   let msg=mo.k==='amend'?(ok?'Amendment carried. Now vote on the motion as amended':'Amendment defeated. Back to the motion as it was'):verdictWords(mo,ok);
@@ -652,19 +664,20 @@ function renderRun(){
  const m=M();
  $('#rail').innerHTML=m.agenda.map((it,i)=>{
   const res=m.log.filter(l=>l.item===i&&l.kind==='motion').map(l=>l.res+': '+String(l.text||'').replace(/^that\s+/i,'').slice(0,70)+(String(l.text||'').length>78?'…':''));
-  const cur=i===m.cur&&!m.adjourned,st=cur?(m.started?'Now':'Start here'):it.postponedTo?'Postponed':it.done?'Done':it.mins?it.mins+' min':'';
-  return `<li><button data-act="goto" data-i="${i}" class="${cur?'cur':''} ${it.done?'done':''}" ${cur?'aria-current="step"':''}><span class="n">${i+1}</span><span class="t">${esc(it.t||ITYPES[it.type])}</span><span class="st">${st}</span>${res.length?`<span class="rs">${res.map(esc).join('<br>')}</span>`:''}</button></li>`;}).join('')||'<li class="hint">No agenda yet. Add one in Set up.</li>';
- const ab=$('#agamendB');if(ab)ab.hidden=!m.agendaAdopted||!!m.adjourned;
+  const cur=i===m.cur&&!m.adjourned,st=cur?(m.started?'Now':'Start here'):it.tabled?'Tabled':it.postponedTo?'Postponed':it.done?'Done':it.mins?it.mins+' min':'';
+  return `<li><button data-act="goto" data-i="${i}" class="${cur?'cur':''} ${it.done?'done':''}" ${cur?'aria-current="step"':''}><span class="n">${i+1}</span><span class="t">${esc(it.t||ITYPES[it.type])}</span><span class="st">${st}</span>${res.length?`<span class="rs">${res.map(esc).join('<br>')}</span>`:''}</button><button type="button" class="railmore" data-act="itemmenu" data-i="${i}" aria-label="Mark ${esc(it.t||ITYPES[it.type])}" title="Mark as done, postponed or tabled">⋯</button></li>`;}).join('')||'<li class="hint">No agenda yet. Add one in Set up.</li>';
+ const ab=$('#agamendB');if(ab)ab.hidden=!m.started||!!m.adjourned;
  {const can=m.started&&!m.adjourned&&!m.stack.length,grp=[['tabled','On the table','Take from the table'],['postponed','Postponed','Take up now'],['referred','With a committee','Committee reported: take up']];
   const h=grp.map(([k,lab,btn])=>(m[k]||[]).length?`<h3 style="margin:14px 0 6px;font-size:17px">${lab}</h3>`+m[k].map((x,i)=>`<div class="shelfi"><div><div class="kind">${esc(tname(x))}${x.when?' · '+esc(x.when):''}</div><div>${esc(x.text)}</div></div>${k==='tabled'?`<button type="button" class="sm" data-act="new" data-k="taketable" ${can?'':'disabled'}>${btn}</button>`:`<button type="button" class="sm" data-act="takeup" data-s="${k}" data-i="${i}" ${can?'':'disabled'}>${btn}</button>`}</div>`).join(''):'').join('');
+  const ti=(m.tabledItems||[]).length?`<h3 style="margin:14px 0 6px;font-size:17px">Items on the table</h3>`+m.tabledItems.map(x=>`<div class="shelfi"><div>${esc(x.t)}</div><button type="button" class="sm" data-act="new" data-k="taketable" ${can?'':'disabled'}>Take from the table</button></div>`).join(''):'';
   const pi=(m.postponedItems||[]).length?`<h3 style="margin:14px 0 6px;font-size:17px">Postponed items</h3>`+m.postponedItems.map(x=>`<div class="shelfi"><div><div class="kind">${esc(ITYPES[x.type]||'Item')} · to ${esc(x.when)}</div><div>${esc(x.t)}</div></div></div>`).join(''):'';
-  $('#shelf').innerHTML=h||pi?`<div class="shelfbox">${pi}${h}${h&&!can?'<p class="hint">Available when nothing is on the floor.</p>':''}</div>`:'';}
+  $('#shelf').innerHTML=h||pi||ti?`<div class="shelfbox">${ti}${pi}${h}${(h||ti)&&!can?'<p class="hint">Available when nothing is on the floor.</p>':''}</div>`:'';}
  $('#cur').innerHTML=itemHTML();
  $('#after').innerHTML=afterHTML;
  const vmo=top();
  $('#votebox').innerHTML=vmo&&vmo.stage==='vote'?`<div class="vpanel"><div class="kind">Vote now${M().stack.length>1?' · then back to the motion below it':''}</div><h3 style="margin:2px 0 10px;font-size:22px">${esc(tname(vmo))}</h3>${votePanel(vmo)}</div>`:'';
  renderRes();
- $('#menu').innerHTML=GROUPS.map(([g,sub,ks])=>`<h3>${g} <small>${sub}</small></h3>`+ks.map(k=>{const why=inOrder(k),b=B[k];const meta=why?'Out of order now':k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[bThr(k)]].join(' · ');return `<button class="mb ${why?'out':''}" data-act="new" data-k="${k}"><span class="nm">${k==='main'?'Someone makes a motion':esc(b.n)}</span><span class="meta">${esc(meta)}</span></button>`}).join('')).join('');
+ $('#menu').innerHTML=GROUPS.map(([g,sub,ks])=>`<h3>${g} <small>${sub}</small></h3>`+ks.map(k=>{const why=inOrder(k),b=B[k];const meta=why?'Out of order now':k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[bThr(k)]].join(' · ');return `<button class="mb ${why?'out':''}" data-act="new" data-k="${k}"><span class="nm">${k==='main'?'Someone makes a motion':esc(b.n)}</span><span class="meta">${esc(meta)}</span></button>`+(k==='main'&&M().started&&!M().adjourned?`<button class="mb" data-act="agamend"><span class="nm">Change the agenda</span><span class="meta">Seconder · debatable · 2/3rds once adopted · opens the agenda editor</span></button>`:'')}).join('')).join('');
 }
 let afterHTML='';
 // The current agenda item: the chair's line, what to do, and what's on the floor.
@@ -1289,7 +1302,7 @@ function openForm(k,preset,anchor){
  if(ask==='purpose')body+=field('f-text','Which rule, and to do what?',`<input id="f-text" required>`);
  if(ask==='parts')body+=field('f-text','One part per line',`<textarea id="f-text" required>${esc((t?.text||'').split(/;\s*|\s+and that\s+/i).join('\n'))}</textarea>`);
  if(ask==='scope')body+=field('f-scope','Close debate on',`<select id="f-scope"><option value="one">The immediately pending motion only</option><option value="all">Everything pending</option></select>`);
- if(ask==='pickTabled')body+=field('f-pick','Which motion',`<select id="f-pick">${M().tabled.map((x,i)=>`<option value="${i}">${esc(x.text)}</option>`).join('')}</select>`);
+ if(ask==='pickTabled')body+=field('f-pick','Which one',`<select id="f-pick">${(M().tabledItems||[]).map(x=>`<option value="i:${esc(x.id)}">Agenda item: ${esc(x.t)}</option>`).join('')}${M().tabled.map((x,i)=>`<option value="${i}">Motion: ${esc(x.text)}</option>`).join('')}</select>`);
  if(ask==='pickLog')body+=field('f-pick','Which vote',`<select id="f-pick">${M().log.map((l,i)=>l.snap?`<option value="${i}">${esc(l.res+': '+l.text)}</option>`:'').join('')}</select>`)+'<p class="hint">The mover must have voted on the winning side.</p>';
  if(ask==='pickAdopted')body+=field('f-pick','Which decision',`<select id="f-pick">${M().log.map((l,i)=>l.snap&&l.y&&!l.rescinded?`<option value="${i}">${esc(l.text)}</option>`:'').join('')}</select>`)+`<label class="row" style="font-size:15px;margin-bottom:12px"><input type="checkbox" id="f-notice" style="min-height:22px;width:22px"> Previous notice was given</label>`;
  const raised=['point','privilege','inquiry','info','orders','objection'].includes(k);
@@ -1338,13 +1351,14 @@ function makeMotion(k,v,draft){
   if(k==='amend'&&t){mo.target=t.id;mo.deg=t.k==='amend'?2:1}
   if(k==='prevq')mo.scope=v('#f-scope');
   if(mo.agApply)mo.agSnap=agCopy();
+  if(k==='table'&&!t){const it=curItem();mo.itemTable=it.id;mo.text='Lay “'+(it.t||ITYPES[it.type])+'” on the table';}
   if(k==='postpone'&&!t){const it=curItem();mo.itemPost=it.id;mo.when=mo.text||'a later meeting';mo.text='Postpone “'+(it.t||ITYPES[it.type])+'” to '+mo.when;}
   if(k==='limit'){const a=+v('#f-lspk')||0,b=+v('#f-ltot')||0;if(a>0||b>0)mo.text=limText(a,b);}
   if(k==='extend'){mo.mins=Math.max(1,Math.round(+v('#f-mins')||extMins(v('#f-text'))||30));mo.text='Extend the meeting by '+mo.mins+' minute'+(mo.mins===1?'':'s');}
-  if(k==='taketable'){mo.pick=+v('#f-pick');mo.text=m.tabled[mo.pick]?.text||''}
+  if(k==='taketable'){const pv=String(v('#f-pick'));if(pv.startsWith('i:')){mo.pickItem=pv.slice(2);const ti=(m.tabledItems||[]).find(x=>x.id===mo.pickItem);mo.text='Take “'+(ti?ti.t:'the item')+'” from the table';}else{mo.pick=+pv;mo.text=m.tabled[mo.pick]?.text||''}}
   if(k==='reconsider'||k==='rescind'){mo.pick=+v('#f-pick');mo.text=m.log[mo.pick]?.text||'';mo.notice=!!v('#f-notice')}
-  if(k==='appeal')mo.text=m.lastRuling||'';
-  m.lastRuling=null;
+  if(k==='appeal'){mo.text=m.lastRuling||'';mo.ruledReq=m.lastRuledReq||null;mo.ruledPoint=m.lastRuledPoint||null;}
+  m.lastRuling=null;m.lastRuledReq=null;m.lastRuledPoint=null;
   if(t&&t.k==='main'&&k!=='objection')t.debated=true;
   mo.stage=stageFor(mo);
   m.stack.push(mo);
@@ -1390,7 +1404,7 @@ function callOrder(){const m=M();if(m.started||callBlock())return toast(callBloc
 // arrive here; the views for the chair and the public go out from here.
 var SY=window.GSUSync||null,CHK=[],REQ=[],DONE=new Set(),liveOn=false,pubT=null,bakT=null,lastPub={},offlineOK=false,liveErr='';
 // Motions and points that members can send from their phones.
-const MK=['main','amend','refer','postpone','table','prevq','limit','pindef','divq','objection','suspend','appeal','withdraw','extend','recess','adjourn','fixtime'];
+const MK=['main','amend','refer','postpone','table','prevq','limit','pindef','divq','objection','suspend','appeal','withdraw','extend','recess','adjourn','fixtime','taketable','reconsider','rescind'];
 const PK=['point','privilege','inquiry','info','orders'];
 // Is this a public web address (rather than the secretary's own computer)? Without a database to check
 // sign-ins, the desk only opens on the secretary's own computer, or in test mode.
@@ -1448,6 +1462,7 @@ function confirmChk(uid){const c=CHK.find(x=>x.uid===uid);if(!c)return;const sel
 // anything else ends it straight away. Either way the ruling can be appealed.
 function rulePoint(t,x){const m=M();act(()=>{const r=tname(t)+(t.text?' ('+t.text+')':'')+': '+x;ev(r,t.mover?'Raised by '+t.mover+'.':'');m.lastRuling=r;
  if(t.reqUid)notify(t.reqUid,'The chair ruled on your '+tname(t).toLowerCase()+': '+x+'.');
+ m.lastRuledReq=null;m.lastRuledPoint=(x==='not well taken'||x==='not granted')?JSON.parse(JSON.stringify(t)):null;
  if((t.k==='point'&&x==='well taken')||(t.k==='privilege'&&x==='granted')){t.stage='resolve';t.ruling=x;}else{m.stack.pop();settle();}});}
 // The chair has dealt with a point that was well taken (or a privilege that was granted): back to business.
 // After a point of order, the chair can also rule the motion below it out of order, which removes it.
@@ -1457,13 +1472,15 @@ function resolvePoint(op){const m=M(),t=top();if(!t||t.stage!=='resolve')return;
 // How an answer reads in the minutes: who answered (if recorded) and what they said.
 function answerText(mo){const by=String(mo.answerBy||'').trim(),a=String(mo.answer||'').trim();return by?'Answered by '+by+(a?': '+a:'.'):a?'Answer: '+a:'Answered.';}
 function notify(uid,text){const m=M();if(!uid)return;m.notices=(m.notices||[]).filter(n=>Date.now()-n.at<30*60000).concat({uid,text,at:Date.now(),cam:m.camera});}
-function reqView(){const t=top();return REQ.filter(r=>r.type!=='yield'&&r.type!=='leave').slice().sort((a,b)=>(PK.includes(b.k)-PK.includes(a.k))||(a.at-b.at)).map(r=>{
- let why='';if(r.type==='motion'||r.type==='point')why=inOrder(r.k,r.k==='main'?'ord':undefined);
+// Points and calls for a division interrupt, so they go to the top of the chair's list.
+const urg=r=>PK.includes(r.k)||r.k==='division';
+function reqView(){const t=top();return REQ.filter(r=>r.type!=='yield'&&r.type!=='leave').slice().sort((a,b)=>(urg(b)-urg(a))||(a.at-b.at)).map(r=>{
+ let why='';if(r.type==='motion'||r.type==='point')why=r.k==='division'?(t&&t.stage==='vote'?'':'There is no vote to retake.'):inOrder(r.k,r.k==='main'?'ord':undefined);
  if(r.type==='second')why=!(t&&t.id===r.moId&&t.stage==='second')?'There is no motion waiting for a seconder.':!t.mover?'Nobody has moved it yet.':r.name===t.mover?'The mover can\'t second their own motion.':'';
- return {id:r.id,type:r.type,k:r.k||'',kn:r.k==='main'?'Main motion':(B[r.k]&&B[r.k].n)||'',text:r.text||'',name:r.name||'',status:chkStatus(r.uid),why,at:r.at,urgent:PK.includes(r.k)};});}
+ return {id:r.id,type:r.type,k:r.k||'',kn:r.k==='main'?'Main motion':(B[r.k]&&B[r.k].n)||'',text:r.text||'',name:r.name||'',status:chkStatus(r.uid),why,at:r.at,urgent:!!urg(r)};});}
 const reqLabel=r=>r.type==='speak'?'Asks to speak':r.type==='second'?'Seconds the motion':r.type==='point'?r.kn:'Wishes to move: '+r.kn;
 function reqHTML(){const L=reqView();if(!L.length)return '';
- return `<div class="reqbox"><div class="ih" style="margin:0 0 4px"><h3>Requests from members (${L.length})</h3><span class="hint" style="margin:0">The chair can act on these from their screen too.</span></div>${L.map(r=>`<div class="req ${r.urgent?'urgent':''}"><div><div class="rk">${esc(reqLabel(r))}</div><b>${esc(r.name)}</b>${r.status!=='confirmed'?` <span class="flag">${r.status==='pending'?'not confirmed yet':r.status==='rejected'?'not confirmed':'not in the room'}</span>`:''}${r.text?`<div class="mtext" style="font-size:16px;margin:2px 0">${esc(r.text)}</div>`:''}${r.why?`<div class="flag">Out of order: ${esc(r.why)}</div>`:''}</div><div class="row">${r.why&&r.type!=='second'?`<button type="button" class="sm" data-act="reqdo" data-op="ruleout" data-id="${esc(r.id)}">Rule out of order</button>`:r.why?'':`<button type="button" class="sm pri" data-act="reqdo" data-op="accept" data-id="${esc(r.id)}">${r.type==='speak'?'Add to speakers':r.type==='second'?'Accept seconder':'Recognize'}</button>`}<button type="button" class="sm" data-act="reqdo" data-op="clear" data-id="${esc(r.id)}">Clear</button></div></div>`).join('')}</div>`;}
+ return `<div class="reqbox"><div class="ih" style="margin:0 0 4px"><h3>Requests from members (${L.length})</h3><span class="hint" style="margin:0">The chair can act on these from their screen too.</span></div>${L.map(r=>`<div class="req ${r.urgent?'urgent':''}"><div><div class="rk">${esc(reqLabel(r))}</div><b>${esc(r.name)}</b>${r.status!=='confirmed'?` <span class="flag">${r.status==='pending'?'not confirmed yet':r.status==='rejected'?'not confirmed':'not in the room'}</span>`:''}${r.text?`<div class="mtext" style="font-size:16px;margin:2px 0">${esc(r.text)}</div>`:''}${r.why?`<div class="flag">Out of order: ${esc(r.why)}</div>`:''}</div><div class="row">${r.why?'':`<button type="button" class="sm pri" data-act="reqdo" data-op="accept" data-id="${esc(r.id)}">${r.type==='speak'?'Add to speakers':r.type==='second'?'Accept seconder':'Recognize'}</button>`}${r.type==='motion'||r.type==='point'?`<button type="button" class="sm" data-act="reqdo" data-op="ruleout" data-id="${esc(r.id)}">Rule out of order</button>`:''}<button type="button" class="sm" data-act="reqdo" data-op="clear" data-id="${esc(r.id)}">Clear</button></div></div>`).join('')}</div>`;}
 function delReq(id){REQ=REQ.filter(x=>x.id!==id);if(SY)SY.del('requests/'+id).catch?.(()=>{});}
 // Carries out an action from the chair's screen (or the secretary's request buttons).
 // It's skipped if the floor has changed since the chair tapped it.
@@ -1474,11 +1491,12 @@ function doCmd(c){
   case 'req':{const r=REQ.find(x=>x.id===c.id);if(!r)return;
    if(c.op==='clear'){delReq(r.id);render();return}
    if(c.op==='ruleout'){act(()=>{const why=inOrder(r.k,r.k==='main'?'ord':undefined)||'It is not in order at this time.';ev('Ruled out of order: '+(r.k==='main'?'main motion':B[r.k]?B[r.k].n:'request'),why+' Raised by '+r.name+'.');m.lastRuling=r.name+(/s$/i.test(r.name)?"'":"'s")+' '+(r.k==='main'?'motion':'request (“'+(B[r.k]?B[r.k].n:'')+'”)')+' was ruled out of order';
-    notify(r.uid,'The chair ruled your '+(r.k==='main'?'motion':'request ('+(B[r.k]?B[r.k].n:'')+')')+' out of order: '+why)});delReq(r.id);render();return}
+    notify(r.uid,'The chair ruled your '+(r.k==='main'?'motion':'request ('+(B[r.k]?B[r.k].n:'')+')')+' out of order: '+why);m.lastRuledReq={k:r.k,text:r.text||'',name:r.name,uid:r.uid,type:r.type};m.lastRuledPoint=null;});delReq(r.id);render();return}
    if(r.type==='speak'){act(()=>addSpeaker(r.name,r.at));delReq(r.id);render();return}
    if(r.type==='second'){if(t&&t.id===r.moId&&t.stage==='second'&&t.mover&&r.name!==t.mover)act(()=>{t.seconder=r.name;t.stage=stageFor(t)});delReq(r.id);render();return}
+   if(r.k==='division'){if(t&&t.stage==='vote')act(()=>{vpReset(t);ev('Division called on '+tname(t).toLowerCase(),'Called by '+r.name+'. Vote retaken as a count.')});delReq(r.id);render();return}
    const why=inOrder(r.k,r.k==='main'?'ord':undefined);if(why){toast('Not in order: '+why);return}
-   const F={'#f-text':r.text||'','#f-mover':r.name||'','#f-type':'ord','#f-scope':'one','#f-mins':r.k==='extend'?String(extMins(r.text)||30):''};
+   const F={'#f-text':r.text||'','#f-mover':r.name||'','#f-type':'ord','#f-scope':'one','#f-mins':r.k==='extend'?String(extMins(r.text)||30):'','#f-pick':String(r.moId||'').startsWith('pick:')?String(r.moId).slice(5):''};
    if(r.k==='amend'&&!F['#f-text']&&t)F['#f-text']=t.text;
    const ci=curItem(),dr={};if(r.k==='main'&&ci&&ci.type==='agenda'&&!m.agendaAdopted&&/agenda/i.test(r.text)&&/approv|adopt/i.test(r.text))dr.agAdopt=1;
    act(()=>{const mo=makeMotion(r.k,id=>F[id]||'',dr);if(mo){mo.reqUid=r.uid;if(mo.k==='withdraw')mo.mover=r.name;}});delReq(r.id);render();return}
@@ -1525,7 +1543,7 @@ function voteInfo(t){const p=pass(t),P=vPrompts(t);vpEnsure(t);
 function floorView(){return [...M().stack].reverse().map(mo=>{const b=B[mo.k];return {id:mo.id,k:mo.k,cls:mo.k==='main'?'Main motion':b.c==='priv'?'Privileged':b.c==='sub'?'Subsidiary':b.c==='inc'?'Incidental':'Bring back',title:tname(mo),text:mo.text||'',mover:mo.mover||'',seconder:mo.seconder||'',rule:ruleLabel(mo),debatable:debatable(mo),closed:!!mo.closed,stage:mo.stage,limit:mo.limit||''}})}
 function baseView(){const m=M(),it=curItem()||{},ed=endDate();
  return {v:1,now:Date.now(),mid:m.meetingId,title:m.title,date:m.date,format:m.format,body:m.body,started:m.started,startedAt:m.startedAt,itemAt:m.itemAt,adjourned:m.adjourned,recess:m.recess,camera:!!m.camera,endAt:ed?ed.getTime():0,end:m.end?fmtT(m.end):'',
-  quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp(),text:qNeedText()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done,post:x.postponedTo||''})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0,
+  quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp(),text:qNeedText()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done,post:x.postponedTo||'',tab:!!x.tabled})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0,
   // The land acknowledgement, shared with everyone while that item is current
   land:it.type==='land'?String(S.land||'').trim():'',
   // At Approval of the Agenda or of the Minutes, while it's still to be done and the floor is clear,
@@ -1548,6 +1566,8 @@ function chairView(){const m=M(),t=top(),it=curItem(),V=baseView();
 function publicView(){const m=M(),V=baseView(),t=top();
  V.people={};CHK.forEach(c=>V.people[c.uid]=chkStatus(c.uid));
  V.roster=S.roster.map(p=>({n:p.name,pos:p.pos,exec:p.kind==='exec'}));
+ V.picks={tabled:(m.tabledItems||[]).map(x=>({v:'i:'+x.id,l:'Agenda item: '+x.t})).concat(m.tabled.map((x,i)=>({v:String(i),l:'Motion: '+(x.text||tname(x))}))),
+  votes:m.log.map((l,i)=>l.snap&&!l.cam?{v:String(i),l:l.res+': '+(l.text||l.title),y:!!l.y&&!l.rescinded}:null).filter(Boolean)};
  V.mk=MK.concat(PK).map(k=>({k,n:k==='main'?'Main motion':B[k].n,why:inOrder(k,k==='main'?'ord':undefined),point:PK.includes(k)}));
  if(m.camera){V.floor=[];V.vote=null;V.speakers=null;V.lastResult=null;return V}
  V.lastRuling=m.lastRuling||'';
@@ -1628,7 +1648,7 @@ function onClick(e){
   agdreset(){act(()=>{M().agDraft=null})},
   agamendmotion(){const ch=agDiff();if(!ch.length)return;openForm('amend',{text:agWords(agMain(),ch),agApply:1})},
   agamend(){act(()=>{M().agDraft=null});openSheet(agSheet(),'ag')},
-  agmotion(){const ch=agDiff();if(!ch.length)return;const pre=b.dataset.k==='pre';closeSheet();openForm('main',{tid:pre?'ord':'agchg',text:pre?'That the agenda be approved as amended: '+ch.join('; ')+'.':'That the agenda be amended to '+ch.join('; ')+'.',agApply:1,agAdopt:pre?1:0})},
+  agmotion(){const ch=agDiff();if(!ch.length)return;const pre=b.dataset.k==='pre';closeSheet();openForm('main',{tid:pre||!M().agendaAdopted?'ord':'agchg',text:pre?'That the agenda be approved as amended: '+ch.join('; ')+'.':'That the agenda be amended to '+ch.join('; ')+'.',agApply:1,agAdopt:pre?1:0})},
   step(){act(()=>{m.step=+b.dataset.s});scrollTo(0,0)},
   openmeeting(){act(()=>{m.prepared=true;if(!m.started){const oi=m.agenda.findIndex(x=>x.type==='order');m.cur=oi>=0?oi:0}});location.hash='#run';scrollTo(0,0)},
   addchair(){const n=$('#s-chairnew').value.trim();if(!n)return;act(()=>{const id=nid();m.extra.push({id,name:n,pos:'Chair',kind:'nonvoting'});m.chair=id})},
@@ -1661,6 +1681,15 @@ function onClick(e){
   secready(){act(()=>{m.secReady=!m.secReady})},
   // The changes are folded into the pending motion by unanimous consent, so only one vote is needed.
   agfriendly(){const ch=agDiff(),t=agMain();if(!ch.length||!t)return;act(()=>{t.text=agWords(t,ch);t.agApply=1;t.agSnap=agCopy();ev('Changes to the agenda accepted without objection',ch.join('; '))});toast('Changes added to the motion. One vote: approve the agenda as amended')},
+  // Agenda list: mark an item by hand (no motion), for the record.
+  itemmenu(){const i=+b.dataset.i,it=m.agenda[i];if(!it)return;openSheet(`<h2 id="sh">${esc(it.t||ITYPES[it.type])}</h2><p class="hint">Record what happened to this item without a motion.${it.tabled?' It is on the table.':it.postponedTo?' Postponed to '+esc(it.postponedTo)+'.':it.done?' It is marked done.':''}</p><div class="row" style="flex-direction:column;align-items:stretch"><button type="button" data-act="markitem" data-i="${i}" data-x="done">Done</button><div class="row"><input id="mk-when" placeholder="Postponed to… e.g. the January meeting" style="flex:1"><button type="button" data-act="markitem" data-i="${i}" data-x="post">Postponed</button></div><button type="button" data-act="markitem" data-i="${i}" data-x="table">Tabled</button><button type="button" data-act="markitem" data-i="${i}" data-x="open">Not done (reopen)</button><button type="button" data-act="goto" data-i="${i}">Go to this item</button><button type="button" data-act="close">Cancel</button></div>`,'item')},
+  markitem(){const i=+b.dataset.i,x=b.dataset.x,it=m.agenda[i];if(!it)return;const when=($('#mk-when')?.value||'').trim();if(x==='post'&&!when)return toast('Say when it is postponed to');
+   act(()=>{const t=it.t||ITYPES[it.type];m.tabledItems=(m.tabledItems||[]).filter(y=>y.id!==it.id);m.postponedItems=(m.postponedItems||[]).filter(y=>y.t!==t);it.tabled=false;it.postponedTo='';
+    if(x==='done')it.done=true;
+    if(x==='post'){it.done=true;it.postponedTo=when;m.postponedItems.push({t,when,type:it.type,text:it.text||''});ev('Item postponed: '+t,'To '+when+'.');}
+    if(x==='table'){it.done=true;it.tabled=true;m.tabledItems.push({id:it.id,t});ev('Item laid on the table: '+t);}
+    if(x==='open')it.done=false;
+    if(i===m.cur&&it.done&&m.cur<m.agenda.length-1&&!m.stack.length){m.cur++;m.itemAt=Date.now();}});closeSheet();},
   setmover(){const mv=$('#movName').value.trim();if(!mv)return toast('Type the mover\'s name');act(()=>{mo.mover=mv})},
   seconded(){const n=$('#secName').value.trim(),mv=$('#movName')?.value.trim();if(!mo.mover&&!mv)return toast('Enter who moved it first: a motion needs a mover before a seconder');act(()=>{if(mv)mo.mover=mv;mo.seconder=n||'a member';mo.stage=stageFor(mo)})},
   nosecond(){act(()=>{m.stack.pop();ev('Motion died for lack of a seconder',mo.text||tname(mo));settle()})},
@@ -1706,7 +1735,7 @@ function onClick(e){
   roimport(){openSheet(`<h2 id="sh">Paste a Directors list</h2><p class="hint">One per line: Name | Position | Executive or Elected. This replaces the current list.</p><textarea id="imp" rows="10" autofocus></textarea><div class="row" style="margin-top:10px"><button class="pri" type="submit">Replace list</button><button type="button" data-act="close">Cancel</button></div>`,'import')},
   tyadd(){act(()=>S.types.push({id:nid(),name:'New motion type',thr:'maj',base:'cast',ref:'',notice:''}))},
   tyreset(){act(()=>{S.types=DEFTYPES();S.procThr={}})},
-  newmeeting(){act(()=>{const ag=m.agenda.map(it=>blankItem({t:it.t,type:it.type,mins:it.mins,tid:it.tid}));const nm=newMeeting(ag,false);nm.title=m.title;nm.body=m.body;nm.loc=m.loc;nm.end=bod()?'20:00':m.end;nm.extra=m.extra.filter(x=>x.kind==='nonvoting');nm.chair=nm.extra.some(x=>x.id===m.chair)||S.roster.some(p=>p.id===m.chair)?m.chair:'';nm.tabled=m.tabled;nm.postponed=m.postponed;nm.referred=m.referred;nm.postponedItems=m.postponedItems||[];nm.step=1;S.m=nm});setTimeout(gcDocs,0);location.hash='#setup';toast('New meeting: prepare it here')},
+  newmeeting(){act(()=>{const ag=m.agenda.map(it=>blankItem({t:it.t,type:it.type,mins:it.mins,tid:it.tid}));const nm=newMeeting(ag,false);nm.title=m.title;nm.body=m.body;nm.loc=m.loc;nm.end=bod()?'20:00':m.end;nm.extra=m.extra.filter(x=>x.kind==='nonvoting');nm.chair=nm.extra.some(x=>x.id===m.chair)||S.roster.some(p=>p.id===m.chair)?m.chair:'';nm.tabled=m.tabled;nm.postponed=m.postponed;nm.referred=m.referred;nm.postponedItems=(m.postponedItems||[]).concat((m.tabledItems||[]).map(x=>({t:x.t,when:'left on the table',type:'other'})));nm.step=1;S.m=nm});setTimeout(gcDocs,0);location.hash='#setup';toast('New meeting: prepare it here')},
  };
  actLabel=UNDO_LABELS[a]||'';
  if(go[a])go[a]();
