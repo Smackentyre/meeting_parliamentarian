@@ -162,6 +162,10 @@ nav a.on{background:#fff;color:var(--mar)}
 @media(max-width:520px){.qrow{grid-template-columns:minmax(0,1fr) auto}.qrow input{grid-column:1/2}}
 .mined{display:block;width:100%;min-height:70vh;field-sizing:content;border:1px solid var(--line);resize:vertical;font:15px/1.55 Inter,system-ui,sans-serif;color:#111;background:#fff}
 .mined:focus{outline:3px solid var(--gold)}
+body.locked nav,body.locked .stat{display:none}
+.gate .sheet.landing{border-top:6px solid var(--mar);max-width:520px}
+.landing a:not(.btnlink){color:var(--marT)}
+.landing a.btnlink.big{display:flex;justify-content:center;font-size:19px;padding:14px 22px;margin:10px 0 4px}
 a.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;background:var(--mar);color:#fff;font-weight:600;text-decoration:none}
 .filebtn{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px dashed var(--marT);border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
@@ -554,7 +558,7 @@ function finish(mo,ok){
   if(ty.id==='leave'){const it=m.agenda.find(x=>x.id===mo.forItem);if(it)it.leave=true;}
  }
  switch(mo.k){
-  case 'amend':if(t){t.text=mo.text;t.amended=true;if(mo.agApply)t.agApply=1}break;
+  case 'amend':if(t){t.text=mo.text;t.amended=true;t.justAmended=true;if(mo.agApply)t.agApply=1}break;
   case 'table':if(main){main.stage=main.seconder?'debate':'second';main.closed=false;m.tabled.push(main);m.stack=[]}break;
   case 'postpone':if(main){main.when=mo.text;main.closed=false;main.stage='debate';m.postponed.push(main);m.stack=[]}break;
   case 'refer':if(main){main.when=mo.text;main.closed=false;main.stage='debate';m.referred.push(main);m.stack=[]}break;
@@ -586,11 +590,15 @@ function record(how){
   logMotion(mo,verdictWords(mo,ok),ok,sub);
   const itBefore=curItem();
   finish(mo,ok);
-  let msg=verdictWords(mo,ok);
+  let msg=mo.k==='amend'?(ok?'Amendment carried. Now vote on the motion as amended':'Amendment defeated. Back to the motion as it was'):verdictWords(mo,ok);
   const m=M(),it=curItem();
   if(mo.k==='main'&&!m.stack.length&&!m.adjourned&&it&&it===itBefore&&m.cur<m.agenda.length-1){
    const settles=(it.type==='agenda'&&mo.agAdopt&&ok)||(it.type==='minutes'&&ok)||(it.type==='motion'&&mo.itemMain);
-   if(settles){it.done=true;m.cur++;m.itemAt=Date.now();m.postOrder=false;msg+='. Next: '+(curItem().t||ITYPES[curItem().type]);setTimeout(()=>{const c=$('#cur');if(c&&c.getBoundingClientRect().top<0)c.scrollIntoView({block:'start'})},0);}
+   if(settles){it.done=true;
+    // If the agenda was just changed, earlier items may have moved after this one: go to the first not yet done.
+    const firstOpen=mo.agApply?m.agenda.findIndex(x=>!x.done):-1;
+    if(firstOpen>=0)m.cur=firstOpen-1;
+    m.cur++;m.itemAt=Date.now();m.postOrder=false;msg+='. Next: '+(curItem().t||ITYPES[curItem().type]);setTimeout(()=>{const c=$('#cur');if(c&&c.getBoundingClientRect().top<0)c.scrollIntoView({block:'start'})},0);}
   }
   toast(msg);
  });
@@ -600,6 +608,7 @@ function record(how){
 // Redraws whichever page is showing, keeping the cursor where the secretary was typing.
 function render(){
  // Locked (not signed in): nothing from the meeting is drawn, only the sign-in screen.
+ document.body.classList.toggle('locked',!isSecRole());
  if(!isSecRole()){['run','setup','minutes','rules'].forEach(v=>{$('#v-'+v).hidden=true;if(v!=='run')$('#v-'+v).innerHTML=''});
   ['#cur','#votebox','#after','#rail','#shelf','#menu','#reqbox','#timers','#tbar','#qchip','#dl-v'].forEach(q=>{const e=$(q);if(e)e.innerHTML=''});
   $('#hsub').textContent='';$('#chkchip').hidden=true;$('#ov').classList.remove('on');$('#sheet').innerHTML='';sheetKind='';renderGate();return;}
@@ -695,7 +704,8 @@ function typeBody(it){
   return `${lateBlock}${lesser}<div class="prep"><div class="kind">${esc(ty.name)} <span class="chip ${ty.thr!=='maj'||ty.base!=='cast'?'g':''}">Needs ${esc(thrText(ty.thr,ty.base).toLowerCase())}</span>${ty.ref&&ty.ref!=='RONR'?`<span class="chip">§${esc(ty.ref)}</span>`:''}${ty.notice?`<span class="chip g">Notice: ${esc(ty.notice)}</span>`:''}</div><div class="mtext">${esc(it.text||'No wording prepared yet.')}</div><div class="who">${it.mover?'Mover: '+esc(it.mover):'Mover not set'}${it.seconder?' · Seconder: '+esc(it.seconder):''}</div>${ty.excuse?'<p class="hint">Anyone directly affected must leave the room for the vote (§19.4). You can excuse them on the vote screen.</p>':''}</div>${it.moved||t?'':`<div class="row" style="margin-top:12px"><button class="pri" data-act="putfloor" ${(it.late&&!it.leave)||(ty.noLesser&&summer())?'disabled':''}>Put this motion on the floor</button><button data-act="premotion" data-tid="${esc(it.tid)}" data-text="${esc(it.text)}" data-itemmain="1">Edit, then put on the floor</button></div>`}${spk(it)}`;}
  case 'camera':return m.camera?`<p class="script">“We are now in camera.”</p><p class="hint">Notes taken now stay out of the public minutes. Only the time in and out is recorded, plus any motions you choose to report.</p>${t?'':'<button class="pri" data-act="premotion" data-tid="uncamera" data-text="That the Board come out of camera.">Motion to come out of camera</button>'}`:`<p class="script">“Is there a motion to move in camera?”</p><p class="hint">Guests and non-members will be asked to leave.</p>${t?'':'<button class="pri" data-act="premotion" data-tid="camera" data-text="That the Board move in camera.">Motion to go in camera</button>'}`;
  case 'other':return `<p class="script">“Is there any other business?”</p>${spk(it)}`;
- case 'adjourn':return `<p class="script">“If there is no further business, I declare this meeting adjourned.”</p><p class="hint">When all items are done and no other business comes forward, the chair adjourns without a vote (§8.4.1). A motion to adjourn is also fine.</p><div class="row"><button class="pri" data-act="declareadj" ${t?'disabled':''}>Chair declares the meeting adjourned</button><button data-act="new" data-k="adjourn">Motion to adjourn</button></div>`;
+ // The Board adjourns by motion (mover, seconder, vote). At the time limit the chair can still declare it (§8.4.1).
+ case 'adjourn':return `<p class="script">“Is there a motion to adjourn?”</p><p class="hint">Adjourning needs a mover, a seconder and a vote. Members can also move it from their phones.</p><div class="row"><button class="pri" data-act="new" data-k="adjourn" ${t?'disabled':''}>Motion to adjourn</button></div>`;
  default:return `<p class="script">“We'll now discuss ${esc(it.t.toLowerCase())}.”</p>${spk(it)}`;
  }
 }
@@ -753,7 +763,7 @@ function card(mo,isTop){
  const chips=[`<span class="chip ${r.thr!=='maj'||r.base!=='cast'?'g':''}">${esc(ruleLabel(mo))}</span>`,`<span class="chip">${debatable(mo)?'Debatable':'Not debatable'}</span>`];
  if(mo.closed)chips.push('<span class="chip m">Debate closed</span>');if(mo.lim)chips.push(`<span class="chip g">Limit: ${esc(limChip(mo.lim))}</span>`);else if(mo.limit)chips.push(`<span class="chip">Limit: ${esc(mo.limit)}</span>`);if(mo.divided)chips.push('<span class="chip">Divided part</span>');
  const who=[mo.mover&&(PK.includes(mo.k)?'Raised by ':'Moved by ')+mo.mover,mo.seconder&&'seconded by '+mo.seconder].filter(Boolean).join(', ');
- const tsel=mo.k==='main'&&['second','debate'].includes(mo.stage)&&!mo.itemMain?`<label class="hint" style="display:block;margin:6px 0 0">Kind of motion <select data-cardtid="1" style="min-height:34px;font-size:14px;max-width:100%">${S.types.map(ty=>`<option value="${ty.id}" ${ty.id===mo.tid?'selected':''}>${esc(ty.name)}</option>`).join('')}</select></label>`:'';
+ const tsel=mo.k==='main'&&['second','debate'].includes(mo.stage)&&!mo.itemMain&&!mo.agAdopt&&!mo.agApply?`<label class="hint" style="display:block;margin:6px 0 0">Kind of motion <select data-cardtid="1" style="min-height:34px;font-size:14px;max-width:100%">${S.types.map(ty=>`<option value="${ty.id}" ${ty.id===mo.tid?'selected':''}>${esc(ty.name)}</option>`).join('')}</select></label>`:'';
  return `<div class="card top ${M().stack.length===1?'lone':''}"><div class="kind"><b>${cls}</b> · ${esc(tname(mo))} ${chips.join('')}</div>${tsel}<div class="mtext">${esc(mo.text||tname(mo))}</div><div class="who">${esc(who)}</div><div class="next">${stage(mo)}</div></div>`;
 }
 const q=mo=>mo.text?'that '+esc(mo.text.replace(/^that\s+/i,'').replace(/[.\s]+$/,'')):esc(tname(mo).toLowerCase());
@@ -761,8 +771,8 @@ const q=mo=>mo.text?'that '+esc(mo.text.replace(/^that\s+/i,'').replace(/[.\s]+$
 function stage(mo){
  switch(mo.stage){
  case 'second':if(mo.k==='appeal')return `<p class="script">“${esc(mo.mover||'A member')} appeals the ruling of the chair. Is there a seconder?”</p><div class="row"><input id="secName" list="dl-v" placeholder="Seconder's name" aria-label="Seconder's name"><button class="pri" data-act="seconded">Seconded</button><button data-act="nosecond">No seconder</button></div>`;
-  return `<p class="script">“${mo.mover?'It has been moved':'Is there a mover for the motion'} ${q(mo)}${mo.mover?'':'?”'}${mo.mover?'. Is there a seconder?”':' Then: “Is there a seconder?”'}</p><div class="row">${mo.mover?'':'<input id="movName" list="dl-v" placeholder="Mover\'s name" aria-label="Mover\'s name">'}<input id="secName" list="dl-v" placeholder="Seconder's name" aria-label="Seconder's name"><button class="pri" data-act="seconded">Seconded</button><button data-act="nosecond">No seconder</button></div>`;
- case 'debate':return mo.k==='appeal'?`<p class="script">“The chair's ruling has been appealed: <i>${esc(mo.text||'the last ruling')}</i>. The question is: shall the decision of the chair be upheld? Is there any debate?”</p><p class="hint">Each member may speak once. The chair may explain the ruling first and answer at the end.</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`:`<p class="script">“It has been moved and seconded ${q(mo)}. Is there any debate?”</p><p class="hint">The mover may speak first; alternate for and against where you can.${mo.k==='amend'?' Debate only the amendment.':''}${mo.k==='postpone'?' Debate only the timing.':''}</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`;
+  return `<p class="script">“${mo.mover?'It has been moved':'Is there a mover for the motion'} ${q(mo)}${mo.mover?'':'?”'}${mo.mover?'. Is there a seconder?”':' Then: “Is there a seconder?”'}</p><div class="row">${mo.mover?'':'<input id="movName" list="dl-v" placeholder="Mover\'s name" aria-label="Mover\'s name"><button type="button" data-act="setmover">Record mover</button>'}<input id="secName" list="dl-v" placeholder="Seconder's name" aria-label="Seconder's name"><button class="pri" data-act="seconded">Seconded</button><button data-act="nosecond">No seconder</button></div>`;
+ case 'debate':return mo.k==='appeal'?`<p class="script">“The chair's ruling has been appealed: <i>${esc(mo.text||'the last ruling')}</i>. The question is: shall the decision of the chair be upheld? Is there any debate?”</p><p class="hint">Each member may speak once. The chair may explain the ruling first and answer at the end.</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`:`${mo.justAmended?`<p class="script">“The amendment is carried. The question is now on the motion as amended, ${q(mo)}. Is there any further debate?”</p><p class="hint"><b>The motion as amended still needs its own vote.</b></p>`:`<p class="script">“It has been moved and seconded ${q(mo)}. Is there any debate?”</p>`}<p class="hint">The mover may speak first; alternate for and against where you can.${mo.k==='amend'?' Debate only the amendment.':''}${mo.k==='postpone'?' Debate only the timing.':''}</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`;
  case 'ruling':
   if(mo.k==='point')return `<p class="script">“State your point.” … then “The point is well taken” or “not well taken”.</p><div class="row"><button class="pri" data-act="rule" data-x="well taken">Well taken</button><button data-act="rule" data-x="not well taken">Not well taken</button></div><p class="hint">After the ruling, any member can appeal it from the menu.</p>`;
   if(mo.k==='privilege')return `<p class="script">“State your question of privilege.”</p><div class="row"><button class="pri" data-act="rule" data-x="granted">Granted</button><button data-act="rule" data-x="not granted">Not granted</button></div>`;
@@ -1130,11 +1140,11 @@ function minutesText(){
   const al=m.extra.filter(x=>x.id!==m.chair);if(al.length)L.push('Also present: '+al.map(x=>x.name+(x.pos?' ('+x.pos+')':'')+(x.kind==='guest'?', guest':'')).join(', '));
   
  }else L.push('Members present: '+vp());
- if(bod()){const moves=S.roster.filter(p=>A(p.id).arr||A(p.id).left).map(p=>p.name+(A(p.id).arr?' arrived at '+A(p.id).arr:'')+(A(p.id).left?(A(p.id).arr?' and':'')+' left at '+A(p.id).left:''));if(moves.length)L.push(moves.join('; ')+'.');}
+ // Late arrivals and early departures are kept in attendance and the log, but not in the minutes.
  L.push('');
  let mn=0,cmn=0;const CAM=[];
  const talkLines=(t,it)=>{const ps=posOf(t.name),o=[t.name+(ps?' ('+ps+')':'')+(it.type==='report'?' reported':' spoke')+(t.notes?': '+t.notes.trim():'.')];(t.qs||[]).forEach(q=>o.push('    Q'+(q.from?' ('+q.from+')':'')+': '+q.q+(q.a?'\n    A: '+q.a:'')));return o;};
- const entLines=(l,cam)=>{if(l.kind==='event'){return /^Meeting called/.test(l.title)?[]:[l.t+': '+l.title+(l.sub?'. '+l.sub:'')];}if(l.kind==='motion'){const n=cam?'In-camera motion '+(++cmn):'Motion '+(++mn);return ['',n+': BIRT '+String(l.text||'').replace(/^that\s+/i,''),'Moved: '+(l.mover||'—')+'    Seconded: '+(l.seconder||'—'),l.res.toUpperCase()+'. '+l.sub+(l.rescinded?' (Rescinded later in the meeting.)':''),''];}return [l.title+(l.text?': '+l.text:'')+'. '+l.res+'. '+(l.sub||'')];};
+ const entLines=(l,cam)=>{if(l.kind==='event'){return /^Meeting called/.test(l.title)||/ (arrived|left the meeting|returned|joined|marked (absent|regrets|present)|represented by proxy)/.test(l.title)?[]:[l.t+': '+l.title+(l.sub?'. '+l.sub:'')];}if(l.kind==='motion'){const n=cam?'In-camera motion '+(++cmn):'Motion '+(++mn);return ['',n+': BIRT '+String(l.text||'').replace(/^that\s+/i,''),'Moved: '+(l.mover||'—')+'    Seconded: '+(l.seconder||'—'),l.res.toUpperCase()+'. '+l.sub+(l.rescinded?' (Rescinded later in the meeting.)':''),''];}return [l.title+(l.text?': '+l.text:'')+'. '+l.res+'. '+(l.sub||'')];};
  m.agenda.forEach((it,i)=>{
   L.push((i+1)+'. '+(it.t||ITYPES[it.type]).toUpperCase());
   const ents=m.log.filter(l=>l.item===i&&!l.cam),cents=m.log.filter(l=>l.item===i&&l.cam);
@@ -1272,7 +1282,7 @@ function typeChanged(preset){
 document.addEventListener('submit',e=>{try{onSubmit(e)}catch(err){showErr('submit',err)}},SIG);
 // Form submissions: sign-in, adding people, pasting a Directors list, and motions.
 function onSubmit(e){
- if(e.target.id==='gateform'){e.preventDefault();const r=$('#g-role').value,pw=$('#g-pw').value,er=$('#g-err');er.textContent='Signing in…';SY.signIn(r,pw,$('#g-em')?.value).then(()=>{er.textContent='';saveLock(pw)}).catch(x=>{er.textContent=x.code==='auth/wrong-password'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'?'Wrong password.':(x.message||String(x))});return}
+ if(e.target.id==='gateform'){e.preventDefault();const r=$('#g-role').value,pw=$('#g-pw').value,er=$('#g-err');er.textContent='Signing in…';SY.signIn(r,pw,$('#g-em')?.value).then(()=>{er.textContent=r==='chair'?'Opening the chair\'s screen…':'';if(r!=='chair')saveLock(pw)}).catch(x=>{er.textContent=x.code==='auth/wrong-password'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'?'Wrong password.':(x.message||String(x))});return}
  if(!e.target.matches('#sheet,.inl'))return;
  e.preventDefault();
  if(sheetKind==='person'){
@@ -1405,9 +1415,9 @@ function resolvePoint(op){const m=M(),t=top();if(!t||t.stage!=='resolve')return;
  if(op==='strike'&&m.stack.length){const b=m.stack[m.stack.length-1];m.stack.pop();if(b.k==='main')logMotion(b,'Ruled out of order',0,'Following a point of order.');else ev('Ruled out of order: '+tname(b),b.text||'');if(b.reqUid)notify(b.reqUid,'Following a point of order, the chair ruled your '+(b.k==='main'?'motion':tname(b).toLowerCase())+' out of order.');}
  settle();});}
 function notify(uid,text){const m=M();if(!uid)return;m.notices=(m.notices||[]).filter(n=>Date.now()-n.at<30*60000).concat({uid,text,at:Date.now(),cam:m.camera});}
-function reqView(){const t=top();return REQ.slice().sort((a,b)=>(PK.includes(b.k)-PK.includes(a.k))||(a.at-b.at)).map(r=>{
+function reqView(){const t=top();return REQ.filter(r=>r.type!=='yield').slice().sort((a,b)=>(PK.includes(b.k)-PK.includes(a.k))||(a.at-b.at)).map(r=>{
  let why='';if(r.type==='motion'||r.type==='point')why=inOrder(r.k,r.k==='main'?'ord':undefined);
- if(r.type==='second')why=t&&t.id===r.moId&&t.stage==='second'?'':'There is no motion waiting for a seconder.';
+ if(r.type==='second')why=!(t&&t.id===r.moId&&t.stage==='second')?'There is no motion waiting for a seconder.':!t.mover?'Nobody has moved it yet.':r.name===t.mover?'The mover can\'t second their own motion.':'';
  return {id:r.id,type:r.type,k:r.k||'',kn:r.k==='main'?'Main motion':(B[r.k]&&B[r.k].n)||'',text:r.text||'',name:r.name||'',status:chkStatus(r.uid),why,at:r.at,urgent:PK.includes(r.k)};});}
 const reqLabel=r=>r.type==='speak'?'Asks to speak':r.type==='second'?'Seconds the motion':r.type==='point'?r.kn:'Wishes to move: '+r.kn;
 function reqHTML(){const L=reqView();if(!L.length)return '';
@@ -1424,7 +1434,7 @@ function doCmd(c){
    if(c.op==='ruleout'){act(()=>{const why=inOrder(r.k,r.k==='main'?'ord':undefined)||'It is not in order at this time.';ev('Ruled out of order: '+(r.k==='main'?'main motion':B[r.k]?B[r.k].n:'request'),why+' Raised by '+r.name+'.');m.lastRuling=r.name+(/s$/i.test(r.name)?"'":"'s")+' '+(r.k==='main'?'motion':'request (“'+(B[r.k]?B[r.k].n:'')+'”)')+' was ruled out of order';
     notify(r.uid,'The chair ruled your '+(r.k==='main'?'motion':'request ('+(B[r.k]?B[r.k].n:'')+')')+' out of order: '+why)});delReq(r.id);render();return}
    if(r.type==='speak'){act(()=>addSpeaker(r.name));delReq(r.id);render();return}
-   if(r.type==='second'){if(t&&t.id===r.moId&&t.stage==='second'&&r.name!==t.mover)act(()=>{t.seconder=r.name;t.stage=stageFor(t)});delReq(r.id);render();return}
+   if(r.type==='second'){if(t&&t.id===r.moId&&t.stage==='second'&&t.mover&&r.name!==t.mover)act(()=>{t.seconder=r.name;t.stage=stageFor(t)});delReq(r.id);render();return}
    const why=inOrder(r.k,r.k==='main'?'ord':undefined);if(why){toast('Not in order: '+why);return}
    const F={'#f-text':r.text||'','#f-mover':r.name||'','#f-type':'ord','#f-scope':'one','#f-mins':r.k==='extend'?String(extMins(r.text)||30):''};
    if(r.k==='amend'&&!F['#f-text']&&t)F['#f-text']=t.text;
@@ -1433,7 +1443,7 @@ function doCmd(c){
   case 'spknext':act(spkNext);return;
   case 'spkadd':act(()=>addSpeaker(String(c.name||'').trim()));return;
   case 'spkdel':act(()=>{const it=curItem();if(it&&it.spk[c.i]===c.name)it.spk.splice(c.i,1)});return;
-  case 'tovote':if(okTop()&&['debate','consent'].includes(t.stage))act(()=>{t.stage='vote'});return;
+  case 'tovote':if(okTop()&&['debate','consent'].includes(t.stage))act(()=>{t.stage='vote';t.justAmended=false});return;
   case 'backdebate':if(okTop()&&t.stage==='vote'&&!t.closed&&debatable(t))act(()=>{t.stage='debate';vpReset(t)});return;
   case 'nosecond':if(okTop()&&t.stage==='second')act(()=>{m.stack.pop();ev('Motion died for lack of a seconder',t.text||tname(t));settle()});return;
   case 'rule':if(okTop()&&t.stage==='ruling')rulePoint(t,c.x);return;
@@ -1455,7 +1465,8 @@ function startLive(){if(liveOn||!canShare())return;liveOn=true;
  const err=e=>{liveErr=(e&&e.code)||'error';renderLive()};
  SY.onCol('checkins',list=>{const mid=M().meetingId;CHK=list.filter(c=>c.mid===mid).map(c=>({...c,uid:c.uid||c.id}));list.filter(c=>c.mid!==mid).forEach(c=>SY.del('checkins/'+c.id));renderLive();schedulePublish()},null,err);
  SY.onCol('requests',list=>{const mid=M().meetingId;REQ=list.filter(r=>r.mid===mid);list.filter(r=>r.mid!==mid).forEach(r=>SY.del('requests/'+r.id));
-  const t=top();REQ.filter(r=>r.type==='second').forEach(r=>{if(!t||t.id!==r.moId||t.stage!=='second')delReq(r.id);else if(canVoteUid(r.uid)&&r.name!==t.mover)doCmd({act:'req',op:'accept',id:r.id});});
+  REQ.filter(r=>r.type==='yield').forEach(r=>{const it=curItem();delReq(r.id);if(it&&it.cur&&it.cur.name===r.name){act(spkNext);toast(r.name+' finished speaking');}});
+  const t=top();REQ.filter(r=>r.type==='second').forEach(r=>{if(!t||t.id!==r.moId||t.stage!=='second')delReq(r.id);else if(t.mover&&canVoteUid(r.uid)&&r.name!==t.mover)doCmd({act:'req',op:'accept',id:r.id});});
   renderLive();schedulePublish()},null,err);
  SY.onCol('commands',list=>{list.sort((a,b)=>(a.at||0)-(b.at||0)).forEach(c=>{if(DONE.has(c.id))return;DONE.add(c.id);SY.del('commands/'+c.id);if(Date.now()-(c.at||0)>15*60000)return;try{doCmd(c)}catch(e){showErr('chair action',e)}publish(true);})},null,err);
  publish(true);}
@@ -1469,7 +1480,10 @@ function baseView(){const m=M(),it=curItem()||{},ed=endDate();
  return {v:1,now:Date.now(),mid:m.meetingId,title:m.title,date:m.date,format:m.format,body:m.body,started:m.started,startedAt:m.startedAt,itemAt:m.itemAt,adjourned:m.adjourned,recess:m.recess,camera:!!m.camera,endAt:ed?ed.getTime():0,end:m.end,
   quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp(),text:qNeedText()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0,
   // The land acknowledgement, shared with everyone while that item is current
-  land:it.type==='land'?String(S.land||'').trim():''},
+  land:it.type==='land'?String(S.land||'').trim():'',
+  // At Approval of the Agenda or of the Minutes, while it's still to be done and the floor is clear,
+  // members get a one-tap button to move it: this is the wording that button sends.
+  moveText:!m.stack.length&&m.started&&!m.adjourned&&it.type==='adjourn'?'That the meeting be adjourned.':!m.stack.length&&m.started&&!m.adjourned&&itemOpen(it)?(it.type==='agenda'?'That the agenda be approved as circulated.':it.type==='minutes'?'That the '+(it.t||'minutes').replace(/^approval of (the )?/i,'').replace(/^Minutes/,'minutes')+' be approved as circulated.':''):''},
   // When debate has to close, if the meeting set a total time
   debateEnd:debateEnd()};}
 function speakersView(){const it=curItem()||{},L=effLim();return {cur:it.cur?{name:it.cur.name,pos:posOf(it.cur.name),t0:it.cur.t0}:null,queue:(it.spk||[]).slice(),limit:L?L.spk||0:0}}
@@ -1479,7 +1493,7 @@ function chairView(){const m=M(),t=top(),it=curItem(),V=baseView();
  V.item.script=isc;V.floor=floorView();V.stageScript=t?scriptOf(stage(t)):'';V.vote=t&&t.stage==='vote'?voteInfo(t):null;
  V.speakers=speakersView();V.requests=reqView();V.lastRuling=m.lastRuling||'';V.lastResult=lastResult(false);
  V.open=itemOpen(it);
- V.can={notmoved:!!(V.open&&!m.stack.length&&!m.camera),next:!!(m.agenda[m.cur+1]&&m.started&&!m.adjourned&&!m.stack.length&&!V.open),call:!m.started&&it&&it.type==='order'&&qmet(),adjourn:!!(m.started&&!m.adjourned&&!m.stack.length&&it&&(it.type==='adjourn'||(remMin()!=null&&remMin()<=0))),resume:!!m.recess};
+ V.can={notmoved:!!(V.open&&!m.stack.length&&!m.camera),next:!!(m.agenda[m.cur+1]&&m.started&&!m.adjourned&&!m.stack.length&&!V.open),call:!m.started&&it&&it.type==='order'&&qmet(),adjourn:!!(m.started&&!m.adjourned&&!m.stack.length&&remMin()!=null&&remMin()<=0),resume:!!m.recess};
  V.nextT=m.agenda[m.cur+1]?(m.agenda[m.cur+1].t||ITYPES[m.agenda[m.cur+1].type]):'';
  V.menu=GROUPS.flatMap(([g,sub,ks])=>ks.map(k=>{const b=B[k];return {g,k,n:k==='main'?'Main motion':b.n,why:inOrder(k),meta:k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority or tie upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[bThr(k)]].join(' · '),h:k==='main'?'New business. Only one main motion at a time.':b.h}}));
  return V;}
@@ -1506,12 +1520,23 @@ function linkBase(){return location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,
 // The Sharing panel: links for members, the public screen and the chair.
 function linksSheet(){const b=linkBase(),t=SY&&SY.mode==='sim'?'?test=1':'';
  const mode=!SY||SY.mode==='solo'?'<div class="ruling bad"><b>Live sharing isn\'t set up.</b> This desk works on this device only. See SETUP.md to connect Firebase, or add <code>?test=1</code> to the address to try it with several tabs.</div>':SY.mode==='sim'?'<div class="ruling"><b>Test mode.</b> Tabs on this computer share the meeting. Nothing goes online. Passwords are “test”.</div>':`<div class="ruling"><b>${navigator.onLine?'Live: connected.':'Offline.'}</b> ${navigator.onLine?'Signed in as '+esc(SY.role)+'.':'Everything is saved on this device and will sync when the connection is back.'}${liveErr?' <b>Sharing error ('+esc(liveErr)+'): check the security rules and logins in SETUP.md.</b>':''}</div>`;
- const L=[['Members join here',b+'join.html'+t],['Public screen (projector or screen-share)',b+'screen.html'+t],["Chair's screen",b+'chair.html'+t]];
- openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div></div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button><button type="button" data-act="wipe">Sign out and clear this device</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}${!SY||SY.mode==='solo'?'<div class="row" style="margin-top:10px"><button type="button" data-act="wipe">Clear this device</button></div>':''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
+ const L=[['Everyone: the main address',b+t,'Members tap Join the meeting; the chair signs in here too.'],['Straight to check-in (for the call chat)',b+'join.html'+t,''],['Public screen (projector or screen-share)',b+'screen.html'+t,'']].concat(SY&&SY.role==='admin'?[["Chair's screen (admin can open it too)",b+'chair.html'+t,'']]:[]);
+ openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u,h])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div>${h?`<div class="hint" style="margin:0">${esc(h)}</div>`:''}</div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button><button type="button" data-act="wipe">Sign out and clear this device</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}${!SY||SY.mode==='solo'?'<div class="row" style="margin-top:10px"><button type="button" data-act="wipe">Clear this device</button></div>':''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
 // Sign-in screen for the secretary's desk.
-function gateHTML(){const sim=SY.mode==='sim';return `<form class="sheet" id="gateform"><h2>Secretary sign-in</h2><p class="hint">This is the secretary's desk for running the meeting.<br>Members: <a href="join.html">join the meeting here</a>. Chair: <a href="chair.html">open the chair's screen</a>.</p>${sim?'<div class="ruling">Test mode: the password is “test”.</div>':''}${SY.role==='chair'?'<div class="ruling bad">This device is signed in as the chair. Sign in as the secretary or admin to use the desk.</div>':''}<label class="fld">Sign in as<select id="g-role"><option value="secretary">Secretary</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="g-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="g-pw" type="password" autocomplete="current-password" required></label><div class="row"><button class="pri" type="submit">Sign in</button>${hasLock()?'<button type="button" data-act="gateoffline">Work offline (same password)</button>':''}</div><p class="warn" id="g-err">${SY.error?(hasLock()?'Couldn\'t reach the sharing service. You can work offline: type the password and choose Work offline.':'Couldn\'t reach the sharing service. Check the internet connection.'):''}</p>${hasLock()?'':'<p class="hint">Working offline is only possible on a device where the secretary has signed in before.</p>'}</form>`;}
+function gateHTML(){const sim=SY.mode==='sim',t=sim?'?test=1':'';
+ return `<div class="sheet landing"><h2 style="margin-bottom:2px">GSU Meeting</h2><p class="hint" style="margin-top:0">Graduate Students' Union of Memorial University of Newfoundland</p>
+ <a class="btnlink big" href="join.html${t}">Join the meeting</a>
+ <p class="hint">For members and guests: check in, follow along, and ask to speak or make a motion from your phone. No sign-in needed.</p>
+ <hr style="border:0;border-top:1px solid var(--line);margin:20px 0 16px">
+ <form id="gateform"><h3 style="margin-bottom:8px">Running the meeting? Sign in</h3>${sim?'<div class="ruling">Test mode: the password is “test”.</div>':''}
+ <label class="fld">I am the<select id="g-role"><option value="secretary">Secretary</option><option value="chair">Chair</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="g-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="g-pw" type="password" autocomplete="current-password" required></label>
+ <div class="row"><button class="pri" type="submit">Sign in</button>${hasLock()?'<button type="button" data-act="gateoffline">Work offline (secretary)</button>':''}</div><p class="warn" id="g-err">${SY.error?(hasLock()?'Couldn\'t reach the sharing service. The secretary can work offline: type the password and choose Work offline.':'Couldn\'t reach the sharing service. Check the internet connection.'):''}</p></form>
+ <p class="hint" style="margin-top:18px"><a href="screen.html${t}">Public screen</a>: for a projector, or screen-sharing on the call.</p></div>`;}
 // Shown on a public web address when the database isn't connected yet.
-function soloHTML(){return `<div class="sheet"><h2>Not connected yet</h2><p>This desk isn't connected to its database yet, so it can't check who is signing in. Until it is, it won't open on a public web address.</p><p class="hint">To connect it, follow step 5 of the setup guide. To try it out meanwhile, use <a href="?test=1">test mode</a>.</p><div class="row"><button type="button" data-act="wipe">Clear everything saved in this browser</button></div></div>`;}
+// It says which of the two usual causes it is: the settings file couldn't be read at all (missing, or a typo
+// in the pasted settings), or it was read but the Firebase settings haven't been pasted in.
+function soloHTML(){const why=!window.GSU_CONFIG?'<b>firebase-config.js couldn\'t be read.</b> Either it isn\'t on the site, or the pasted settings have a typo (often a missing comma, quote or bracket). Compare it with the example in step 5 of the setup guide.':'<b>The Firebase settings haven\'t been pasted into firebase-config.js yet</b> (it still says <code>firebase: null</code>). See step 5 of the setup guide.';
+ return `<div class="sheet"><h2>Not connected yet</h2><p>This desk isn't connected to its database yet, so it can't check who is signing in. Until it is, it won't open on a public web address.</p><p>${why}</p><p class="hint">Just changed it? Wait a couple of minutes for GitHub to publish, then press Ctrl+Shift+R (Cmd+Shift+R on a Mac). To try the app meanwhile, use <a href="?test=1">test mode</a>.</p><div class="row"><button type="button" data-act="wipe">Clear everything saved in this browser</button></div></div>`;}
 var gateT0=Date.now();
 function renderGate(){const g=$('#gate');if(!g)return;const show=!isSecRole();g.hidden=!show;if(!show){g.innerHTML='';return}
  if(!SY||SY.mode==='solo'){if(!g.querySelector('.sheet'))g.innerHTML=soloHTML();return}
@@ -1525,7 +1550,7 @@ function renderLive(){const lc=$('#livechip');if(!lc)return;if(!isSecRole()){lc.
  const n=pendingChk().length,cc=$('#chkchip');if(cc){cc.hidden=!n;cc.className='no';cc.innerHTML=`<b>${n} to confirm</b>checked in on the app`;}
  const rb=$('#reqbox');if(rb)rb.innerHTML=reqHTML();
  document.querySelectorAll('.chkslot').forEach(x=>{if(!x.contains(document.activeElement))x.innerHTML=chkHTML()});}
-if(SY)SY.onAuth(()=>{render();renderLive();if(canShare())startLive();});
+if(SY)SY.onAuth(()=>{if(SY.role==='chair'){location.replace('chair.html'+(SY.mode==='sim'?'?test=1':''));return;}render();renderLive();if(canShare())startLive();});
 window.addEventListener('online',()=>{renderLive();publish(true)},SIG);window.addEventListener('offline',renderLive,SIG);
 
 // ---------- events ----------
@@ -1581,9 +1606,10 @@ function onClick(e){
   dismisspo(){act(()=>{m.postOrder=false})},
   noquorum(){act(()=>{ev('Quorum not achieved','Meeting to be rescheduled 24 hours to 7 days later (§9.2.1).');m.started=m.started||now();m.adjourned=now();m.unfinished='All agenda items (no quorum)'})},
   putfloor(){const it=curItem();act(()=>{const mo={id:nid(),k:'main',tid:it.tid,text:it.text,mover:it.mover,seconder:it.seconder,v:{a:0,n:0,ab:0,cv:''},forItem:it.id,itemMain:1};if(tp(mo).ratify){const nm=(it.pname||'').trim()||((it.text||'').match(/^that\s+(.+?)\s+be\s+ratified/i)||[])[1]||'New Director';const ps=(it.ppos||'').trim()||((it.text||'').match(/ratified as (?:the |an? )?(.+?)\.?$/i)||[])[1]||'Elected Director';const ex=m.extra.find(x=>x.name.toLowerCase()===nm.toLowerCase());mo.rat={name:nm,pos:ps,kind:it.pkind,extraId:ex?.id}}mo.stage=stageFor(mo);m.stack.push(mo);it.moved=true;m.lastRuling=null})},
-  seconded(){const n=$('#secName').value.trim(),mv=$('#movName')?.value.trim();act(()=>{if(mv)mo.mover=mv;mo.seconder=n||'a member';mo.stage=stageFor(mo)})},
+  setmover(){const mv=$('#movName').value.trim();if(!mv)return toast('Type the mover\'s name');act(()=>{mo.mover=mv})},
+  seconded(){const n=$('#secName').value.trim(),mv=$('#movName')?.value.trim();if(!mo.mover&&!mv)return toast('Enter who moved it first: a motion needs a mover before a seconder');act(()=>{if(mv)mo.mover=mv;mo.seconder=n||'a member';mo.stage=stageFor(mo)})},
   nosecond(){act(()=>{m.stack.pop();ev('Motion died for lack of a seconder',mo.text||tname(mo));settle()})},
-  tovote(){act(()=>{mo.stage='vote'})},
+  tovote(){act(()=>{mo.stage='vote';mo.justAmended=false})},
   backdebate(){act(()=>{mo.stage='debate';vpReset(mo)});toast('Back to debate')},
   rule(){rulePoint(mo,b.dataset.x)},
   resolved(){resolvePoint(b.dataset.op||'')},

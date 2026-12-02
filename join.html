@@ -16,6 +16,11 @@
 .votebox{border:3px solid var(--gold);border-radius:14px;padding:16px;text-align:center}
 .votebox .p{font-family:Newsreader,Georgia,serif;font-size:26px;line-height:1.25;margin:6px 0}
 .myreq{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.mgrid{display:grid;grid-template-columns:minmax(0,680px) minmax(220px,300px);gap:24px;justify-content:center;align-items:start;max-width:1100px;margin:0 auto}
+.mgrid .one{margin:0;width:100%}
+.agside{position:sticky;top:12px}
+.agmob{display:none}.agmob summary{cursor:pointer;font-weight:600;padding:10px 0}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}.agside{display:none}.agmob{display:block}}
 .form{border:2px solid var(--mar);border-radius:14px;padding:16px}
 /* public screen */
 body.screen{font-size:20px}
@@ -63,8 +68,15 @@ let seenAt=0;try{seenAt=+localStorage.getItem('gsu-seen')||0}catch(e){}
 let saved={};try{saved=JSON.parse(localStorage.getItem('gsu-me')||'{}')}catch(e){}
 
 // Time left before the meeting's time limit.
+// In the last 10 minutes before the time limit (or once it has passed): a warning for everyone, and a
+// button for voting members to move an extension.
+function timeBanner(){if(!P||!P.endAt||!P.started||P.adjourned||P.camera)return '';const l=(P.endAt-(Date.now()+skew))/60000;if(l>10)return '';
+ const can=!SCREEN&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)&&!(P.floor&&P.floor.length)&&!mine.some(r=>r.k==='extend');
+ return `<section class="banner"><span>${l>0?Math.ceil(l)+' minute'+(Math.ceil(l)===1?'':'s')+' left before the '+esc(P.end)+' time limit.':'The time limit ('+esc(P.end)+') has been reached. The meeting ends unless an extension passes.'}</span>${can?'<button type="button" data-a="extendform">Move to extend the meeting</button>':''}</section>`;}
 function timeLeft(){if(!P||!P.endAt||!P.started||P.adjourned)return '';const l=(P.endAt-(Date.now()+skew))/60000;return l>0?(l>=60?Math.floor(l/60)+'h '+String(Math.floor(l%60)).padStart(2,'0')+'m':mmss(l*60))+' left':'Time is up';}
-function tick(){const t=$('#tleft');if(t)t.textContent=timeLeft();
+let nearShown=false;
+function tick(){const near=!!(P&&P.endAt&&P.started&&!P.adjourned&&(P.endAt-(Date.now()+skew))<=10*60000);if(near!==nearShown){nearShown=near;render();}
+ const t=$('#tleft');if(t)t.textContent=timeLeft();
  // Speaker's time, against the per-speaker limit if one is in force
  const s=$('#sptimer');if(s&&P&&P.speakers&&P.speakers.cur){const e=(Date.now()+skew-P.speakers.cur.t0)/1000,L=P.speakers.limit;s.textContent=mmss(e)+(L?' / '+mmss(L):'');s.style.color=L&&e>L?'var(--goldT)':'';}
  const d=$('#dleft');if(d&&P&&P.debateEnd){const l=(P.debateEnd-(Date.now()+skew))/1000;d.textContent=l>0?mmss(l)+' left':'Time is up';}}
@@ -89,7 +101,7 @@ function checkinHTML(){
 // The motion on the floor.
 function floorHTML(big){
  const t=P.floor&&P.floor[0];if(!t)return '';
- return `<section class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span></div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&(['point','privilege','inquiry','info','orders'].includes(t.k)?'Raised by ':'Moved by ')+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${t.stage==='resolve'?'<p class="hint" style="margin:8px 0 0">The chair is dealing with it</p>':t.stage==='second'?'<p class="warn" style="margin:8px 0 0">Waiting for a seconder</p>':t.stage==='debate'?'<p class="hint" style="margin:8px 0 0">Open for debate</p>':''}</section>${P.floor.slice(1).map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}`;
+ return `<section class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span></div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&(['point','privilege','inquiry','info','orders'].includes(t.k)?'Raised by ':'Moved by ')+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${t.stage==='resolve'?'<p class="hint" style="margin:8px 0 0">The chair is dealing with it</p>':t.stage==='second'?(t.mover?'<p class="warn" style="margin:8px 0 0">Waiting for a seconder</p>':'<p class="warn" style="margin:8px 0 0">Waiting for a mover</p>'):t.stage==='debate'?'<p class="hint" style="margin:8px 0 0">Open for debate</p>':''}</section>${P.floor.slice(1).map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}`;
 }
 // During a vote: what the chair is asking, and how to vote (hands up, in the room or on the call).
 function voteHTML(scr){
@@ -100,7 +112,7 @@ function voteHTML(scr){
 function resultHTML(){const r=P.lastResult;if(!r||(P.floor&&P.floor.length))return '';return `<section class="result"><div class="kind">Last decision · ${esc(r.t)}</div><div class="verdict ${r.y?'y':'n'}" style="font-size:${SCREEN?'':'26px'}">${esc(r.res)}</div><div style="font-weight:600">${esc(r.title)}</div>${r.text?`<div>${esc(r.text)}</div>`:''}<div class="hint">${esc(r.sub)}</div></section>`;}
 // Speakers list, with this person's place in it.
 function spkHTML(){const s=P.speakers;if(!s||(!s.cur&&!s.queue.length))return '';const myN=me&&me.name,pos=s.queue.indexOf(myN);
- return `<section class="box"><h3 style="font-size:${SCREEN?'28px':'19px'}">Speakers</h3>${s.cur?`<div class="row" style="justify-content:space-between;margin-top:6px"><span><b>${esc(s.cur.name)}</b>${s.cur.pos?` <span class="hint">${esc(s.cur.pos)}</span>`:''}</span><b id="sptimer" style="font-variant-numeric:tabular-nums">0:00</b></div>`:''}${s.queue.length?`<div class="hint" style="margin-top:6px">Next: ${s.queue.map((n,i)=>esc(n)+(n===myN?' (you)':'')).join(', ')}</div>`:''}${!SCREEN&&pos>=0?`<p style="font-weight:600;margin:6px 0 0">You're number ${pos+1} on the list.</p>`:''}${!SCREEN&&s.cur&&s.cur.name===myN?'<p style="font-weight:600;margin:6px 0 0">You have the floor.</p>':''}</section>`;}
+ return `<section class="box"><h3 style="font-size:${SCREEN?'28px':'19px'}">Speakers</h3>${s.cur?`<div class="row" style="justify-content:space-between;margin-top:6px"><span><b>${esc(s.cur.name)}</b>${s.cur.pos?` <span class="hint">${esc(s.cur.pos)}</span>`:''}</span><b id="sptimer" style="font-variant-numeric:tabular-nums">0:00</b></div>`:''}${s.queue.length?`<div class="hint" style="margin-top:6px">Next: ${s.queue.map((n,i)=>esc(n)+(n===myN?' (you)':'')).join(', ')}</div>`:''}${!SCREEN&&pos>=0?`<p style="font-weight:600;margin:6px 0 0">You're number ${pos+1} on the list.</p>`:''}${!SCREEN&&s.cur&&s.cur.name===myN?`<p style="font-weight:600;margin:6px 0 0">You have the floor.</p><button class="pri" data-a="yield" style="margin-top:8px" ${mine.some(r=>r.type==='yield')?'disabled':''}>I'm finished speaking</button>`:''}</section>`;}
 // The current agenda item; during the land acknowledgement, its full text too.
 // A message from the chair to this member, e.g. why their request was ruled out of order.
 function noticeHTML(){const n=P.notices&&P.notices[SY.uid];if(!n||n.at<=seenAt)return '';
@@ -110,6 +122,8 @@ function noticeHTML(){const n=P.notices&&P.notices[SY.uid];if(!n||n.at<=seenAt)r
 function rulingHTML(){if(!P.lastRuling||(P.floor&&P.floor.length))return '';const ap=(P.mk||[]).find(x=>x.k==='appeal');
  const can=!SCREEN&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)&&ap&&!ap.why;const pending=mine.some(r=>r.k==='appeal');
  return `<section class="box"><div class="kind">The chair has ruled</div><div style="font-weight:600;font-size:${SCREEN?'26px':'17px'}">${esc(P.lastRuling)}</div>${can?`<p class="hint">Any member can appeal a ruling of the chair, but only straight away. The meeting then votes on whether to uphold it.</p><button data-a="appeal" ${pending?'disabled':''}>${pending?'Appeal sent to the chair':'Appeal the ruling'}</button>`:''}</section>`;}
+// The agenda with the current item marked, for the side column (laptops) or the fold-out (phones).
+function agendaList(){return `<ol class="agl">${(P.agenda||[]).map((a,i)=>{const now=i===P.cur&&!P.adjourned;return `<li class="${now?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}${now?' <span class="chip g">Now</span>':a.done?' <span class="hint" style="margin:0">✓</span>':''}</span></li>`}).join('')}</ol>`;}
 function itemHead(){return `<section><div class="kind">Item ${P.cur+1} of ${P.agenda.length} · ${esc(P.item.kind)}</div><h2 style="font-size:${SCREEN?'':'26px'};margin-top:2px">${esc(P.item.t)}</h2></section>${P.item.land?`<p class="landack">${esc(P.item.land)}</p>`:''}`;}
 function reqLabel(r){const mk=(P.mk||[]).find(x=>x.k===r.k);return r.type==='speak'?'Asked to speak':r.type==='second'?'Seconded the motion':r.type==='point'?(mk?mk.n:'Point'):'Motion: '+(mk?mk.n:'');}
 // Buttons: ask to speak, second, make a motion, raise a point; and requests still waiting.
@@ -117,12 +131,13 @@ function actionsHTML(){
  const st=status(),t=P.floor&&P.floor[0];
  const inQ=P.speakers&&(P.speakers.queue.includes(me.name)||(P.speakers.cur&&P.speakers.cur.name===me.name));
  const hasSpeak=mine.some(r=>r.type==='speak'),hasSecond=t&&mine.some(r=>r.type==='second'&&r.moId===t.id);
- const canSecond=t&&t.stage==='second'&&t.mover!==me.name&&!hasSecond&&me.role!=='guest'&&me.role!=='nonvoting';
+ const canSecond=t&&t.stage==='second'&&!!t.mover&&t.mover!==me.name&&!hasSecond&&me.role!=='guest'&&me.role!=='nonvoting';
  let f='';
  if(form==='motion'){const L=(P.mk||[]).filter(x=>!x.point);f=`<form class="form" id="mf"><h3 style="font-size:21px;margin-bottom:6px">Make a motion</h3><label class="fld">Kind<select id="mk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}${x.why?' (not in order now)':''}</option>`).join('')}</select></label><p class="hint" id="mkwhy"></p><div class="two" id="mlimw" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fld">Minutes per speaker<input id="mlspk" type="number" min="0.5" step="0.5" inputmode="decimal"></label><label class="fld">Debate closes after (minutes)<input id="mltot" type="number" min="1" inputmode="numeric"></label></div><label class="fld" id="mminsw" hidden>Extend the meeting by (minutes)<input id="mmins" type="number" min="1" max="480" value="30" inputmode="numeric"></label><label class="fld" id="mtw">Wording<textarea id="mt" maxlength="2000" placeholder="That the GSU…"></textarea><span class="hint" style="font-weight:400" id="mthint">Write it exactly as you want it recorded.</span></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
  if(form==='point'){const L=(P.mk||[]).filter(x=>x.point);f=`<form class="form" id="pf"><h3 style="font-size:21px;margin-bottom:6px">Raise a point</h3><label class="fld">Kind<select id="pk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></label><label class="fld">What is it about? (optional)<input id="pt" maxlength="500"></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
  const voteNote=st==='confirmed'||me.role==='guest'||me.role==='nonvoting'?'':'';
- return `<section><div class="acts"><button class="pri" data-a="speak" ${hasSpeak||inQ?'disabled':''}>${P.speakers&&P.speakers.cur&&P.speakers.cur.name===me.name?'You have the floor':inQ?'You\'re on the speakers list':hasSpeak?'Asked to speak':'Ask to speak'}</button>${canSecond?'<button class="gold" data-a="second">Second the motion</button>':''}<button data-a="motion">Make a motion</button><button data-a="point">Raise a point</button></div>${voteNote}</section>${f}${mine.length?`<section class="box"><h3 style="font-size:19px">Waiting for the chair</h3>${mine.map(r=>`<div class="myreq"><span><b>${esc(reqLabel(r))}</b>${r.text?'<br>'+esc(r.text):''}</span><button class="sm" data-a="withdraw" data-id="${esc(r.id)}">Withdraw</button></div>`).join('')}</section>`:''}`;
+ const mv=P.item.moveText&&!mine.some(r=>r.type==='motion'&&r.text===P.item.moveText)?`<button class="gold" data-a="moveapprove" style="grid-column:1/-1">${P.item.type==='agenda'?'Move to approve the agenda':P.item.type==='adjourn'?'Move to adjourn':'Move to approve the minutes'}</button>`:'';
+ return `<section><div class="acts">${mv}<button class="pri" data-a="speak" ${hasSpeak||inQ?'disabled':''}>${P.speakers&&P.speakers.cur&&P.speakers.cur.name===me.name?'You have the floor':inQ?'You\'re on the speakers list':hasSpeak?'Asked to speak':'Ask to speak'}</button>${canSecond?'<button class="gold" data-a="second">Second the motion</button>':''}<button data-a="motion">Make a motion</button><button data-a="point">Raise a point</button></div>${voteNote}</section>${f}${mine.length?`<section class="box"><h3 style="font-size:19px">Waiting for the chair</h3>${mine.map(r=>`<div class="myreq"><span><b>${esc(reqLabel(r))}</b>${r.text?'<br>'+esc(r.text):''}</span><button class="sm" data-a="withdraw" data-id="${esc(r.id)}">Withdraw</button></div>`).join('')}</section>`:''}`;
 }
 // The bar showing who this person checked in as, and whether they're confirmed.
 function meHTML(){const st=status();const cls=st==='confirmed'?'ok':st==='rejected'||st==='away'?'bad':'wait';
@@ -139,11 +154,12 @@ function render(){
  const tl=(P.debateEnd&&!P.camera?`<div class="tbox"><span>Debate</span><b id="dleft"></b></div>`:'')+(P.endAt&&P.started&&!P.adjourned?`<div class="tbox"><span>Ends by ${esc(P.end)}</span><b id="tleft">${esc(timeLeft())}</b></div>`:'');
  if(SCREEN){
   $('#h1').textContent=P.title;
-  app.innerHTML=`<div class="scr"><div style="display:flex;flex-direction:column;gap:20px">${head}${itemHead()}${P.camera?'':floorHTML(true)+voteHTML(true)+rulingHTML()+resultHTML()}</div><div style="display:flex;flex-direction:column;gap:16px">${tl}<section class="tbox"><span>Quorum</span><b>${P.quorum.met?'Met':'Not met'}</b></section>${P.camera?'':spkHTML()}<section class="box"><ol class="agl">${P.agenda.map((a,i)=>`<li class="${i===P.cur&&!P.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section><p class="hint">Join from your phone: ${esc(location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,''))}join.html</p></div></div>`;
+  app.innerHTML=`<div class="scr"><div style="display:flex;flex-direction:column;gap:20px">${head}${timeBanner()}${itemHead()}${P.camera?'':floorHTML(true)+voteHTML(true)+rulingHTML()+resultHTML()}</div><div style="display:flex;flex-direction:column;gap:16px">${tl}<section class="tbox"><span>Quorum</span><b>${P.quorum.met?'Met':'Not met'}</b></section>${P.camera?'':spkHTML()}<section class="box"><ol class="agl">${P.agenda.map((a,i)=>`<li class="${i===P.cur&&!P.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section><p class="hint">Join from your phone: <b>${esc(location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,''))}</b> and tap Join the meeting</p></div></div>`;
   tick();return;}
  const checked=me&&me.mid===P.mid&&!editing;
  const vals=[...app.querySelectorAll('input[id],select[id],textarea[id]')].map(x=>[x.id,x.value]);
- app.innerHTML=`<div class="wrap one">${head}${checked?meHTML():checkinHTML()}${checked&&!P.camera?noticeHTML():''}${P.camera?'':`${itemHead()}${floorHTML()}${voteHTML()}${rulingHTML()}${resultHTML()}${spkHTML()}`}${checked&&!P.adjourned&&!P.camera?actionsHTML():''}${tl?`<div class="timers">${tl}</div>`:''}</div>`;
+ const agOpen=!!app.querySelector('details.agmob[open]');
+ app.innerHTML=`<div class="wrap mgrid"><div class="one">${head}${checked?meHTML():checkinHTML()}${checked&&!P.camera?noticeHTML():''}${timeBanner()}<details class="agmob" ${agOpen?'open':''}><summary>Agenda · item ${P.cur+1} of ${P.agenda.length}</summary>${agendaList()}</details>${P.camera?'':`${itemHead()}${floorHTML()}${voteHTML()}${rulingHTML()}${resultHTML()}${spkHTML()}`}${checked&&!P.adjourned&&!P.camera?actionsHTML():''}${tl?`<div class="timers">${tl}</div>`:''}</div><aside class="agside box"><h3 style="font-size:19px;margin-bottom:6px">Agenda</h3>${agendaList()}</aside></div>`;
  vals.forEach(([id,v])=>{const x=document.getElementById(id);if(x&&v!==''&&x.value!==v)x.value=v});
  const cr=$('#cr');if(cr)$('#pxw').hidden=cr.value!=='proxy';
  const mk=$('#mk');if(mk)mkChanged();
@@ -162,6 +178,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='closeform'){form='';render();}
  if(a==='withdraw')SY.del('requests/'+b.dataset.id).then(()=>toast('Withdrawn'));
  if(a==='edit'){editing=true;render();}
+ if(a==='moveapprove'&&P.item.moveText){b.disabled=true;req('motion',{k:P.item.type==='adjourn'?'adjourn':'main',text:P.item.moveText});}
+ if(a==='yield'){b.disabled=true;req('yield',{});}
+ if(a==='extendform'){form='motion';render();const k=$('#mk');if(k){k.value='extend';mkChanged();}$('#mmins')&&$('#mmins').focus();}
  if(a==='seen'){seenAt=+b.dataset.at;try{localStorage.setItem('gsu-seen',seenAt)}catch(x){}render();}
  if(a==='appeal'){b.disabled=true;req('motion',{k:'appeal',text:''});}
  if(a==='canceledit'){editing=false;render();}

@@ -52,12 +52,8 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 const isChair=()=>SY.role==='chair'||SY.role==='admin';
 
 // Sign-in screen (chair or admin).
-function login(){
- $('#outB').hidden=true;
- if(SY.mode==='solo'){$('#app').innerHTML=`<div class="sheet"><h2>Not set up yet</h2><p>The chair's screen needs live sharing. See SETUP.md, or add <code>?test=1</code> to the address to try it in test mode.</p></div>`;return;}
- $('#app').innerHTML=`<form class="sheet" id="lf"><h2>Chair sign-in</h2><p class="hint">Members: <a href="join.html">join the meeting here</a>.</p>${SY.mode==='sim'?'<p class="banner">Test mode: the password is “test”.</p>':''}<label class="fld">Sign in as<select id="lr"><option value="chair">Chair</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="le-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="lp" type="password" required autocomplete="current-password"></label><button class="pri big" type="submit">Sign in</button><p class="warn" id="le">${SY.error?'Couldn\'t reach the sharing service. Check the internet connection.':''}</p></form>`;
-}
-document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDefault();$('#le').textContent='Signing in…';SY.signIn($('#lr').value,$('#lp').value,$('#le-em')?.value).then(()=>{const l=$('#le');if(l)l.textContent=''}).catch(x=>{$('#le').textContent=/wrong-password|invalid/.test(x.code||'')?'Wrong password.':(x.message||String(x))})});
+// Signing in happens on the front page (index.html), which sends the chair back here.
+function login(){$('#outB').hidden=true;$('#app').innerHTML='<div class="sheet"><h2>Opening the sign-in page…</h2></div>';location.replace('index.html'+(SY.mode==='sim'?'?test=1':''));}
 
 // Sends one of the chair's decisions to the secretary's device.
 function send(act,extra,btn){
@@ -127,7 +123,7 @@ function itemHTML(){
  const nav=[];
  if(V.can.call)nav.push('<button class="pri big" data-c="callorder">Call the meeting to order</button>');
  if(V.can.next)nav.push(`<button class="pri big" data-c="next" data-cur="${V.cur}">Next: ${esc(V.nextT)} →</button>`);
- if(V.can.adjourn)nav.push(`<button class="${V.item.type==='adjourn'?'pri ':''}big" data-c="declareadj">${V.item.type==='adjourn'?'Declare the meeting adjourned':'Time is up: declare the meeting adjourned'}</button>`);
+ if(V.can.adjourn)nav.push(`<button class="big" data-c="declareadj">Time is up: declare the meeting adjourned</button>`);
  // Next is held back until the item's decision has happened; if nobody moves the motion, say so for the minutes
  if(V.can.notmoved)nav.push(`<button class="big" data-c="notmoved" data-cur="${V.cur}">${V.item.type==='camera'?'Nobody moved to go in camera':'Nobody moved it'}</button>`);
  if(V.can.resume)nav.push('<button class="pri big" data-c="resume">Resume the meeting</button>');
