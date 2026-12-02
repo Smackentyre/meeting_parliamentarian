@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSU Meeting Desk · Secretary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* GSU Meeting Desk: the secretary's screen.
+   Colours: Memorial maroon, white, and gold for "next" and warnings. Layout adapts from laptop to phone. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150c0e);--ink:light-dark(#1d1416,#f3eaeb);--mut:light-dark(#6a585b,#b8a5a8);--mar:#7a1d2e;--marT:light-dark(#7a1d2e,#ee8b9b);--gold:#d49b22;--goldT:light-dark(#8a5d00,#f0c25e);--pan:light-dark(#f8f2f3,#1f1215);--pan2:light-dark(#efe4e6,#2a181c);--line:light-dark(#e2d2d5,#3c262b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--marT)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button.pri{background:var(--mar);color:#fff;border-color:var(--mar);font-weight:600}
+button.pri:hover:not(:disabled){background:#5e1422}
+button.gold{background:var(--gold);border-color:var(--gold);color:#241500;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+input,select,textarea{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+textarea{width:100%;min-height:80px;resize:vertical}
+header{background:var(--mar);color:#fff;padding:14px max(3vw,16px)}
+.hd{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.hd h1{font-size:clamp(26px,3vw,34px)}
+.hd .sub{font-size:14px;opacity:.9}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:flex;align-items:center}
+nav a.on{background:#fff;color:var(--mar)}
+.stat{display:flex;gap:8px;flex-wrap:wrap}
+.stat button{background:#ffffff1a;border-color:#ffffff40;color:#fff;font-size:14px;text-align:left;line-height:1.25}
+.stat button b{display:block;font-size:15px}
+.stat button.no{background:var(--gold);color:#241500;border-color:var(--gold)}
+.tbar{max-width:1400px;margin:12px auto 0;padding:0 max(3vw,16px)}
+.banner{background:var(--gold);color:#241500;border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600;margin-bottom:10px}
+.banner.red{background:var(--mar);color:#fff}
+.banner button{background:#fff;color:#241500;border-color:#241500;font-weight:600}
+.banner button:hover:not(:disabled){background:#fff6e0;border-color:#241500}
+.banner.red button{color:#5e1422;border-color:#fff}
+.view{max-width:1400px;margin:0 auto;padding:18px max(3vw,16px) 48px}
+#v-run{display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px;align-items:start}
+.menu{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;padding:2px 8px 12px 2px;overscroll-behavior:contain}
+.mainc{display:flex;flex-direction:column;gap:16px}
+.timers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tbox{border-radius:12px;padding:10px 14px;background:var(--pan);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tbox span{font-size:13px;color:var(--mut)}
+.tbox b{font-family:Newsreader,Georgia,serif;font-size:28px;font-variant-numeric:tabular-nums;line-height:1}
+.tbox small{font-size:14px;color:var(--mut);white-space:nowrap}
+.tbox.over{background:var(--gold);color:#241500}.tbox.over span,.tbox.over small{color:#241500}
+.vpanel{border:2px solid var(--gold);border-radius:14px;padding:18px;background:var(--bg)}
+.agbox{border:1px solid var(--line);border-radius:14px;padding:16px}
+.rail{list-style:none;margin:0;padding:0}
+.rail li button{width:100%;text-align:left;border:0;border-left:4px solid var(--line);border-radius:0;padding:9px 12px;line-height:1.3;background:transparent;display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:4px 8px;align-items:baseline}
+.rail .n{color:var(--mut);font-variant-numeric:tabular-nums}
+.rail .t{font-weight:500}
+.rail .st{font-size:13px;color:var(--mut);white-space:nowrap}
+.rail .rs{grid-column:2/4;font-size:13px;color:var(--mut)}
+.rail li button.done .t{color:var(--mut)}
+.rail li button.done{border-left-color:var(--marT)}
+.rail li button.cur{border-left-color:var(--gold);background:var(--pan)}
+.rail li button.cur .t{font-weight:700}
+.rail li button.cur .st{color:var(--goldT);font-weight:600}
+.mb.sel{border-color:var(--mar);border-width:2px}
+.inl{border:2px solid var(--mar);border-radius:12px;padding:14px;margin:-2px 0 10px;background:var(--bg)}
+.inl h2{font-size:20px}
+.panel{border:2px solid var(--mar);border-radius:14px;padding:20px;background:var(--bg)}
+.ih{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}
+.kind{font-size:13px;color:var(--mut);display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.chip.g{border-color:var(--gold);color:var(--goldT)}
+.chip.m{background:var(--mar);color:#fff;border-color:var(--mar)}
+.timer{font-variant-numeric:tabular-nums;font-size:14px;padding:4px 10px;border-radius:8px;background:var(--pan);white-space:nowrap}
+.timer.over{background:var(--gold);color:#241500;font-weight:600}
+.script{border-left:4px solid var(--gold);padding:8px 12px;margin:0 0 12px;font-style:italic;background:var(--pan);border-radius:0 8px 8px 0}
+.hint{color:var(--mut);font-size:14px;margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>input{flex:1 1 160px}
+.blk{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line)}
+.check{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.prep{background:var(--pan);border-radius:10px;padding:14px}
+.mtext{font-family:Newsreader,Georgia,serif;font-size:21px;line-height:1.3;margin:6px 0 4px}
+.who{font-size:14px;color:var(--mut)}
+.floor{margin-top:16px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--pan);padding:12px 16px}
+.top{border:2px solid var(--marT);background:var(--bg);padding:16px;box-shadow:0 8px 0 -4px var(--pan2),0 16px 0 -8px var(--line)}
+.top.lone{box-shadow:none}
+.under{margin:0 10px;border-top:0;border-radius:0 0 12px 12px;padding:8px 14px;background:var(--pan2)}
+.under+.under{margin:0 20px}
+.under .mtext{font-size:15px;margin:2px 0;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.next{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.ctr span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.step{display:flex;align-items:center}
+.step button{width:44px;padding:0;font-size:20px;line-height:1;flex:none}
+.step input{width:64px;text-align:center;font-variant-numeric:tabular-nums;margin:0 4px}
+.ctr .step input{flex:1;width:auto;font-size:20px;font-weight:600}
+.vres{border-radius:10px;padding:12px 14px;margin:6px 0 12px;background:var(--pan)}
+.verdict{font-family:Newsreader,Georgia,serif;font-size:clamp(28px,4vw,38px);font-weight:700;line-height:1}
+.verdict.y{color:var(--marT)}.verdict.n{color:var(--mut)}
+.warn{color:var(--goldT);font-weight:600;font-size:14px;margin-top:6px}
+.bar{height:12px;border-radius:6px;background:var(--pan2);margin-top:10px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--mar)}
+.bar b{position:absolute;top:0;bottom:0;width:3px;background:var(--gold)}
+.navrow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.menu h3{font-size:17px;margin:14px 0 6px}
+.menu h3 small{font-family:Inter,sans-serif;font-size:13px;color:var(--mut);font-weight:400}
+.mb{display:block;width:100%;text-align:left;margin-bottom:6px;padding:7px 12px}
+.mb .nm{font-weight:600;font-size:15px}
+.mb .meta{display:block;font-size:13px;color:var(--mut)}
+.mb.out{opacity:.6}
+.mb.out .meta{color:var(--goldT)}
+.att{width:100%;border-collapse:collapse;font-size:15px}
+.att td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.att .nm{font-weight:600}
+.att .ps{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:38px;padding:4px 10px;font-size:14px}
+.seg button.on{background:var(--mar);color:#fff;border-color:var(--mar)}
+.seg button.on.r{background:var(--pan2);color:var(--ink);border-color:var(--marT)}
+.qbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin:14px 0}
+.qbox div{background:var(--pan);border-radius:10px;padding:10px 12px}
+.qbox b{display:block;font-family:Newsreader,Georgia,serif;font-size:30px;line-height:1.1}
+.qbox span{font-size:13px;color:var(--mut)}
+.qbox .bad{background:var(--gold);color:#241500}.qbox .bad span{color:#241500}
+.fld{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.fld input,.fld select{width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ov{position:fixed;inset:0;background:#0008;display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:5;overflow:auto}
+.ov.on{display:flex}
+.sheet{background:var(--bg);border-radius:14px;max-width:640px;width:100%;padding:22px;border-top:6px solid var(--mar)}
+.sheet h2{margin-bottom:8px}
+.ruling{border-radius:10px;padding:12px 14px;margin:0 0 14px;background:var(--pan)}
+.ruling.bad{background:var(--gold);color:#241500}
+.ruling b{font-size:18px}
+.ruling ul{margin:8px 0 0;padding-left:20px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.setwrap{max-width:980px;margin:0 auto}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.steps button{text-align:left;border-radius:10px;padding:8px 12px;font-weight:600;line-height:1.25}
+.steps button span{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.steps button.on{background:var(--mar);color:#fff;border-color:var(--mar)}.steps button.on span{color:#fff}
+.steps button.past{border-color:var(--marT)}
+.rules{table-layout:fixed;min-width:600px}
+.tyname{field-sizing:content;min-height:38px;resize:none;font-size:14px;padding:7px;line-height:1.35}
+.spnow{border:2px solid var(--gold);border-radius:12px;padding:12px;margin-top:10px}
+.spnow textarea{margin-top:8px}
+.qrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 0;font-size:14px}
+.qrow input{min-height:36px;font-size:14px;padding:5px 8px}
+.talk{border-top:1px solid var(--line);padding:8px 0}
+.talk textarea{min-height:50px;margin-top:6px}
+@media(max-width:520px){.qrow{grid-template-columns:minmax(0,1fr) auto}.qrow input{grid-column:1/2}}
+.mined{display:block;width:100%;min-height:70vh;field-sizing:content;border:1px solid var(--line);resize:vertical;font:15px/1.55 Inter,system-ui,sans-serif;color:#111;background:#fff}
+.mined:focus{outline:3px solid var(--gold)}
+a.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;background:var(--mar);color:#fff;font-weight:600;text-decoration:none}
+.filebtn{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px dashed var(--marT);border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn:focus-within{outline:3px solid var(--gold)}
+.docs{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.doc-chip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.mtabs{display:flex;gap:4px;margin-bottom:10px}
+.mtabs button{border-radius:8px 8px 0 0;font-weight:600}
+.mtabs button.on{background:var(--mar);color:#fff;border-color:var(--mar)}
+.mdoc{background:#fff;color:#1a1416;max-width:820px;margin:0 auto;padding:clamp(20px,5vw,56px);border-radius:6px;box-shadow:0 0 0 1px var(--line),0 10px 30px -18px #0005;font:15px/1.55 Inter,system-ui,sans-serif}
+.mdoc p{margin:6px 0}
+.mh-org{color:#7a1d2e;font-weight:700;font-size:13px}
+.mh-title{font-family:Newsreader,Georgia,serif;font-size:clamp(28px,4vw,38px);margin:8px 0 2px;color:#1a1416}
+.mh-sub{color:#5c4f52;font-size:18px}
+.mh-when{margin:8px 0 14px}
+.mh-meta{color:#5c4f52;font-size:14px;margin-top:2px}
+.mh-rule{border:0;border-top:2px solid #7a1d2e;margin:14px 0 16px}
+.m-attg{margin:0 0 12px}
+.m-attg h4{margin:0 0 4px;font-size:14px;color:#7a1d2e}
+.m-attg h4 span{color:#6a585b;font-weight:400}
+.m-names{list-style:none;margin:0;padding:0;font-size:14px}
+.m-names li{break-inside:avoid;margin-bottom:2px}
+.m-names.one{columns:1}
+.m-item{font:700 18px/1.3 Inter,system-ui,sans-serif;margin:22px 0 8px;padding-top:12px;border-top:1px solid #e2d2d5;display:flex;gap:10px;color:#1a1416}
+.m-item span{color:#7a1d2e;min-width:1.6em}
+.m-mot{background:#f8f2f3;border:1px solid #e2d2d5;border-radius:8px;padding:12px 14px;margin:10px 0}
+.m-motl{font-size:12px;font-weight:700;color:#7a1d2e}
+.m-mott{font-family:Newsreader,Georgia,serif;font-size:17px;line-height:1.35;margin:4px 0}
+.m-who{color:#5c4f52;font-size:13.5px}
+.m-res{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:13.5px;color:#5c4f52}
+.m-badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid #6a585b;color:#6a585b}
+.m-badge.y{background:#7a1d2e;border-color:#7a1d2e;color:#fff}
+.m-spk .m-verb{color:#6a585b}
+.m-q{margin:2px 0 2px 20px;font-size:14px}.m-q b{color:#6a585b}
+.m-ev{font-size:14px}.m-ev span{color:#6a585b;margin-right:8px;white-space:nowrap}
+.m-ul{margin:6px 0;padding-left:20px}
+.m-cam{background:#7a1d2e;color:#fff;font-weight:700;padding:10px 14px;border-radius:6px;margin:28px 0 6px}
+.m-note{color:#6a585b;font-style:italic;font-size:14px}
+.m-sign{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:560px;gap:20px;margin-top:56px}
+.m-sign div{font-size:13px;color:#6a585b}.m-sign span{display:block;border-top:1px solid #6a585b;height:6px}
+@media(max-width:520px){.m-sign{grid-template-columns:minmax(0,1fr)}}
+.called{background:var(--pan);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:16px}
+.landack{font-family:Newsreader,Georgia,serif;font-size:clamp(19px,2.2vw,23px);line-height:1.5;margin:4px 0 8px;max-width:62ch}
+.shelfbox{border-top:1px solid var(--line);margin-top:12px}
+.shelfi{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.warnlist li{margin-bottom:6px}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.setgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:20px}
+.box h3{margin-bottom:10px}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+.t th{text-align:left;font-weight:600;padding:6px;border-bottom:2px solid var(--line)}
+.t td{padding:5px;border-bottom:1px solid var(--line);vertical-align:middle}
+.t td input,.t td select{width:100%;font-size:14px;min-height:38px;padding:5px 7px}
+.ag{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--pan)}
+.ag .row>input{flex:3 1 200px}
+.doc{background:#fff;color:#111;border-radius:6px;padding:clamp(18px,4vw,48px);max-width:820px;margin:0 auto;font:15px/1.55 Inter,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 0 0 1px var(--line)}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{border-bottom:1px solid var(--line);padding:6px 0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:2px 10px}
+.log time{color:var(--mut);white-space:nowrap}
+.log .r{font-weight:600;white-space:nowrap}
+.log .r.y{color:var(--marT)}
+.spk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gate{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:8vh 16px}
+.gate .sheet{margin:0 auto;border:1px solid var(--line)}
+.vps{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.vpr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer}
+.vpr.cur{border:2px solid var(--gold);background:var(--pan)}
+.vpr.done .vpl{color:var(--mut)}
+.vpl{font-weight:600;font-size:15px}
+.vpl small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.vtot{font-size:15px;margin:4px 0 8px}
+.reqbox{border:2px solid var(--gold);border-radius:14px;padding:14px}
+.req{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.req:first-of-type{border-top:0}
+.req.urgent .rk{color:var(--marT)}
+.rk{font-size:13px;font-weight:700;color:var(--goldT)}
+.chk{border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.chk .req select{min-height:36px;font-size:14px}
+.flag{color:var(--goldT);font-size:13px;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.top{animation:rise .25s ease-out}@keyframes rise{from{transform:translateY(8px);opacity:.4}}}
+@media(max-width:1000px){#v-run{grid-template-columns:290px minmax(0,1fr);gap:18px}}
+@media(max-width:780px){#v-run,.setgrid{grid-template-columns:minmax(0,1fr)}.menu{position:static;max-height:none;order:2}.mainc{order:1}}
+@media(max-width:520px){.vgrid,.two{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}.mtext{font-size:19px}.att td{display:block;border:0;padding:3px 0}.att tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div><h1>GSU Meeting Desk</h1><div class="sub" id="hsub"></div></div>
+    <nav aria-label="Views"><a href="#setup" id="n-setup">Prepare</a><a href="#run" id="n-run">Run meeting</a><a href="#minutes" id="n-minutes">Minutes</a><a href="#rules" id="n-rules">Rules</a></nav>
+    <div class="stat"><button data-act="links" id="livechip"></button><button data-act="attsheet" id="chkchip" hidden></button><button data-act="attsheet" id="qchip"></button><button data-act="undo" id="undoB">Undo</button></div>
+  </div>
+</header>
+<div class="gate" id="gate" hidden></div><div class="tbar" id="errbar" hidden></div><div class="tbar" id="tbar"></div>
+
+<main class="view" id="v-run">
+  <aside class="menu" aria-labelledby="mh"><h2 id="mh" style="font-size:24px">Motions &amp; points</h2><p class="hint">Tap whatever a member does. You'll see whether it's in order and what vote it needs, then enter the mover and seconder.</p><div id="menu"></div></aside>
+  <div class="mainc">
+    <section id="reqbox" aria-live="polite"></section>
+    <div id="timers" class="timers"></div>
+    <section id="cur" aria-live="polite"></section>
+    <section id="votebox"></section>
+    <section id="after"></section>
+    <section id="agbox" class="agbox" aria-labelledby="agh"><div class="ih" style="margin:0 0 8px"><h2 id="agh" style="font-size:24px">Agenda</h2><button type="button" class="sm" data-act="agamend" id="agamendB">Amend the agenda</button></div><ol id="rail" class="rail"></ol><div id="shelf"></div></section>
+  </div>
+</main>
+
+<section class="view" id="v-setup" hidden></section>
+<section class="view" id="v-rules" hidden></section>
+<section class="view" id="v-minutes" hidden></section>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="sh"><form class="sheet" id="sheet"></form></div>
+<datalist id="dl-v"></datalist>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<script>
+{
+// One shared signal for all the page's event listeners.
+const CTL=new AbortController(),SIG={signal:CTL.signal};
+// Small helpers: find an element on the page.
+const $=s=>document.querySelector(s);
+// Shows a red bar at the top when something goes wrong, instead of failing silently.
+function showErr(where,err){const msg=(err&&err.message)||String(err);console.error('[GSU]',where,err);const el=document.getElementById('errbar');if(el){el.hidden=false;el.innerHTML='<div class="banner red"><span>Something went wrong ('+where+'): '+String(msg).replace(/[&<>]/g,'')+'. Undo usually gets you back. If it keeps happening, note this message for whoever maintains the app.</span><button data-act="undo">Undo</button><button data-act="errx">Dismiss</button></div>';}}
+// Makes text safe to put on the page (stops names or motion wording being read as code).
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Current time as "7:05 p.m.", today's date as 2026-12-01, and short unique ids.
+const now=()=>new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'});
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let uid=Date.now();const nid=()=>'x'+(++uid).toString(36);
+
+// Built-in motions under Robert's Rules. For each: n = name, c = class (privileged, subsidiary,
+// incidental, bring back), r = rank, s = needs a seconder, d = debatable, a = amendable,
+// thr = vote needed, ask = extra detail to ask for, h = plain-language help.
+const B={
+ fixtime:{n:'Fix the time to adjourn',c:'priv',r:13,s:1,d:0,a:1,thr:'maj',ask:'time',h:'Sets a date and time to continue this meeting later.'},
+ adjourn:{n:'Adjourn',c:'priv',r:12,s:1,d:0,a:0,thr:'maj',h:'Ends the meeting. Anything still pending becomes unfinished business.'},
+ recess:{n:'Recess',c:'priv',r:11,s:1,d:0,a:1,thr:'maj',ask:'len',h:'A short break. Business picks up exactly where it stopped.'},
+ privilege:{n:'Question of privilege',c:'priv',r:10,s:0,d:0,a:0,thr:'chair',ask:'issue',h:'Urgent matter of rights, comfort or safety. The chair rules on it.'},
+ orders:{n:'Call for the orders of the day',c:'priv',r:9,s:0,d:0,a:0,thr:'chair',h:'Demands the meeting get back to the agenda. The chair must comply unless 2/3rds vote to keep going.'},
+ table:{n:'Lay on the table',c:'sub',r:8,s:1,d:0,a:0,thr:'maj',h:'Sets the main motion aside to deal with something urgent. Not a way to kill a motion.'},
+ prevq:{n:'Previous question (call the question)',c:'sub',r:7,s:1,d:0,a:0,thr:'2/3',ask:'scope',h:'Ends debate and goes straight to the vote. Someone shouting "question!" doesn\'t count; it needs a seconder and 2/3rds.'},
+ limit:{n:'Limit or extend debate',c:'sub',r:6,s:1,d:0,a:1,thr:'2/3',ask:'limit',h:'Changes speaking limits for what\'s pending.'},
+ postpone:{n:'Postpone to a set time',c:'sub',r:5,s:1,d:1,a:1,thr:'maj',ask:'time',h:'Moves the main motion to a later time or meeting. Debate is limited to the timing.'},
+ refer:{n:'Refer to a committee',c:'sub',r:4,s:1,d:1,a:1,thr:'maj',ask:'committee',h:'Sends the main motion to a committee to study and report back.'},
+ amend:{n:'Amend',c:'sub',r:3,s:1,d:1,a:1,thr:'maj',ask:'wording',h:'Changes the wording of the motion on the floor. Must be germane. An amendment can be amended once, no further.'},
+ pindef:{n:'Postpone indefinitely',c:'sub',r:2,s:1,d:1,a:0,thr:'maj',h:'Kills the main motion without a direct vote on it.'},
+ point:{n:'Point of order',c:'inc',s:0,d:0,a:0,thr:'chair',ask:'issue',h:'Someone thinks a rule is being broken. The chair rules; any member can then appeal.'},
+ appeal:{n:'Appeal the chair\'s ruling',c:'inc',s:1,d:1,a:0,thr:'appeal',h:'The meeting decides whether to uphold the chair\'s last ruling. A majority or a tie upholds the chair.'},
+ inquiry:{n:'Parliamentary inquiry',c:'inc',s:0,d:0,a:0,thr:'none',ask:'issue',h:'A question about procedure. The chair answers; no vote.'},
+ info:{n:'Request for information',c:'inc',s:0,d:0,a:0,thr:'none',ask:'issue',h:'A factual question through the chair. No vote.'},
+ division:{n:'Division of the assembly',c:'inc',s:0,d:0,a:0,thr:'none',h:'A member doubts a voice vote. The chair must retake it as a counted vote. Use the Division button during a vote.'},
+ divq:{n:'Divide the question',c:'inc',s:1,d:0,a:1,thr:'maj',ask:'parts',h:'Splits a motion with separate parts so each gets its own vote.'},
+ objection:{n:'Objection to consideration',c:'inc',s:0,d:0,a:0,thr:'2/3',h:'Stops a main motion from being discussed at all. Only before debate starts. 2/3rds sustains it.'},
+ suspend:{n:'Suspend the rules',c:'inc',s:1,d:0,a:0,thr:'2/3',ask:'purpose',h:'Lets the meeting do something its procedural rules would block. Can\'t suspend the Constitution or By-Laws (suspending a By-Law needs the 19.3 vote instead).'},
+ withdraw:{n:'Withdraw a motion',c:'inc',s:0,d:0,a:0,thr:'maj',h:'The mover asks to withdraw the motion on the floor. If nobody objects it\'s gone; otherwise it goes to a vote.'},
+ extend:{n:'Extend the meeting',c:'inc',s:1,d:0,a:1,thr:'2/3',ask:'ext',ref:'8.4.1',h:'Board meetings end by 8:00 p.m. unless 2/3rds vote to extend (Constitution 8.4.1).'},
+ taketable:{n:'Take from the table',c:'bring',s:1,d:0,a:0,thr:'maj',ask:'pickTabled',h:'Brings a tabled motion back to the floor.'},
+ reconsider:{n:'Reconsider a vote',c:'bring',s:1,d:1,a:0,thr:'maj',ask:'pickLog',h:'Reopens a vote taken at this meeting. Only someone who voted on the winning side can move it.'},
+ rescind:{n:'Rescind or amend something adopted',c:'bring',s:1,d:1,a:1,thr:'rescind',ask:'pickAdopted',h:'Cancels or changes an earlier decision. 2/3rds, or a majority with notice, or a majority of all ratified Directors.'}
+};
+// How the Motions & points menu is grouped.
+const GROUPS=[['Main motion','new business',['main']],['Privileged','urgent, highest rank',['fixtime','adjourn','recess','privilege','orders']],['Subsidiary','act on the motion on the floor',['table','prevq','limit','postpone','refer','amend','pindef']],['Incidental','arise from the business',['point','appeal','inquiry','info','division','divq','objection','suspend','withdraw','extend']],['Bring back','floor must be clear',['taketable','reconsider','rescind']]];
+// Motions still allowed when there is no quorum.
+const NOQ=['fixtime','adjourn','recess','privilege','inquiry','info','extend'];
+// Words for vote thresholds, and what the votes are counted against.
+const THR={maj:'Majority','2/3':'2/3rds','3/4':'3/4'};
+const BASE={cast:'votes cast',present:'voting members present',entire:'all ratified Directors'};
+// Kinds of agenda item.
+const ITYPES={order:'Call to order',land:'Land acknowledgement',agenda:'Approve the agenda',minutes:'Approve minutes',report:'Report',motion:'Motion',discussion:'Discussion',camera:'In camera',other:'Other business',adjourn:'Adjournment'};
+// Kinds of main motion and the vote each needs, from the GSU Constitution (section numbers)
+// or Robert's Rules (RONR). These can be edited on the Rules page.
+const DEFTYPES=()=>[
+ {id:'ord',name:'Ordinary main motion',thr:'maj',base:'cast',ref:'RONR',notice:''},
+ {id:'bylaw',name:'Enact, amend, suspend or repeal a By-Law',thr:'2/3',base:'present',ref:'19.3',notice:'On the agenda, or leave of the Chair (19.2)',noLesser:1},
+ {id:'sr',name:'Adopt or rescind a Standing Resolution',thr:'2/3',base:'present',ref:'17.2.1',notice:''},
+ {id:'srsus',name:'Suspend a Standing Resolution',thr:'maj',base:'present',ref:'17.2.2',notice:''},
+ {id:'ratify',name:'Ratify a new Director',thr:'maj',base:'cast',ref:'RONR',notice:'Elected Director Application submitted (4.3.5)',ratify:1},
+ {id:'appointed',name:'Elect an Appointed Executive Director (blind ballot)',thr:'maj',base:'cast',ref:'4.13.5',notice:'Not under reduced quorum (4.13.6)',noLesser:1},
+ {id:'censure',name:'Censure',thr:'2/3',base:'present',ref:'16.2.4',notice:'9 days; person notified and heard first',excuse:1},
+ {id:'reprimand',name:'Reprimand',thr:'2/3',base:'present',ref:'16.2.6',notice:'9 days; penalties voted separately',excuse:1},
+ {id:'retain',name:'Let a Director keep their seat after absences',thr:'2/3',base:'present',ref:'By-Law 9.1.1',notice:'',excuse:1},
+ {id:'unit',name:'Recognize a non-academic unit',thr:'2/3',base:'cast',ref:'4.3.2',notice:'',excuse:1},
+ {id:'club',name:'Revoke a club or society\'s recognition or ratification',thr:'2/3',base:'cast',ref:'By-Law 10.4.2, 10.5.1',notice:''},
+ {id:'fmb',name:'Appoint a Member-at-Large to the Facilities Management Board',thr:'2/3',base:'present',ref:'3.7.6',notice:''},
+ {id:'committee',name:'Decide a matter for a Standing Committee without quorum',thr:'2/3',base:'present',ref:'9.4.2',notice:''},
+ {id:'guests',name:'Allow outside parties to attend',thr:'2/3',base:'present',ref:'8.7.3.2',notice:'Prior notice to the Executive'},
+ {id:'record',name:'Authorize recording of the meeting',thr:'2/3',base:'present',ref:'8.11.2',notice:''},
+ {id:'leave',name:'Special leave for a late document',thr:'maj',base:'cast',ref:'8.4.4, RONR',notice:''},
+ {id:'egm',name:'Call an Extraordinary General Meeting',thr:'maj',base:'present',ref:'8.3.2',notice:''},
+ {id:'nom',name:'Approve a Notice of Motion for a Semi-AGM',thr:'2/3',base:'entire',ref:'8.2.3.1',notice:''},
+ {id:'emerg',name:'Accept an emergency motion for a Semi-AGM',thr:'3/4',base:'entire',ref:'8.2.3.2',notice:''},
+ {id:'referendum',name:'Call a referendum',thr:'2/3',base:'entire',ref:'12.1',notice:''},
+ {id:'refoff',name:'Referendum: ratify officers or set campaign funding',thr:'maj',base:'cast',ref:'12.3, 12.5',notice:''},
+ {id:'audit',name:'Call an additional audit',thr:'2/3',base:'cast',ref:'13.16.2.1',notice:''},
+ {id:'agchg',name:'Change the adopted agenda',thr:'2/3',base:'cast',ref:'RONR',notice:''},
+ {id:'camera',name:'Go in camera',thr:'maj',base:'cast',ref:'RONR',notice:''},
+ {id:'uncamera',name:'Come out of camera',thr:'maj',base:'cast',ref:'RONR',notice:''},
+ {id:'const',name:'Amend the Constitution (Semi-AGM only)',thr:'2/3',base:'cast',ref:'11.2',notice:'1 week to the Board',noLesser:1},
+ {id:'nonconf',name:'Vote of non-confidence (General Meeting only)',thr:'2/3',base:'present',ref:'16.3',notice:'2 weeks, in writing'}];
+// Default land acknowledgement. It can be edited in Prepare, step 3.
+const LAND='We respectfully acknowledge that we gather on the ancestral homelands of the Beothuk, and that the island of Ktaqmkuk (Newfoundland) is the unceded traditional territory of the Beothuk and the Mi\'kmaq. We also acknowledge Labrador as the ancestral homelands of the Innu of Nitassinan, the Inuit of Nunatsiavut, and the Inuit of NunatuKavut.';
+
+// A new agenda item with every field set.
+function blankItem(o){return {id:nid(),t:'',type:'discussion',mins:'',text:'',tid:'ord',mover:'',seconder:'',late:false,notes:'',spk:[],done:false,moved:false,leave:false,...o};}
+// The standard agenda a new meeting starts with.
+function stdAgenda(){return ['Call to Order|order','Land Acknowledgement|land','Approval of the Agenda|agenda','Approval of the Minutes|minutes','Executive Reports|report','Committee Reports|report','Business Arising|discussion','New Business|discussion','Other Business|other','Adjournment|adjourn'].map(x=>{const [t,type]=x.split('|');return blankItem({t,type})});}
+// A new, empty meeting. Directors, motion rules and the land acknowledgement are kept
+// outside the meeting, so they carry over from one meeting to the next.
+function newMeeting(agenda){
+ return {meetingId:nid(),format:'inperson',confirm:{},rejected:{},title:'Board of Directors Meeting',body:'bod',date:iso(new Date()),loc:'',start:'18:00',end:'20:00',summerOv:'',chair:'',sec:'',started:'',startedAt:0,att:{},extra:[],agenda:agenda,cur:0,itemAt:0,stack:[],tabled:[],postponed:[],referred:[],log:[],actions:[],lastRuling:null,adjourned:'',unfinished:'',recess:'',camera:false,headcount:0,incCam:false};
+}
+
+// What a brand-new device starts with: no Directors and the standard agenda. The Directors
+// are entered in Prepare, step 2 (or loaded from the online backup when the secretary signs in).
+function freshState(){return {v:2,typesVer:3,roster:[],types:DEFTYPES(),land:LAND,fresh:true,m:newMeeting(stdAgenda())};}
+// Load the meeting saved in this browser, or start fresh. Older saves are brought up to date.
+let S;try{S=JSON.parse(localStorage.getItem('gsu-console-v2'))}catch(e){}
+if(!S||S.v!==2)S=freshState();
+if(S.land)S.land=S.land.replace(/\s*Replace this with the GSU's own wording in Set up\.?/,'');
+{const mm=S.m;if(!mm.meetingId)mm.meetingId=nid();if(!mm.format)mm.format='inperson';mm.confirm=mm.confirm||{};mm.rejected=mm.rejected||{};}
+if(S.typesVer!==3){const def=DEFTYPES(),ids=new Set(def.map(t=>t.id));S.types=def.concat((S.types||[]).filter(t=>!ids.has(t.id)));S.typesVer=3;}
+// Undo history: the last 80 changes, for this session only.
+const hist=[];
+// Save to this browser, then share the change if live sharing is on.
+function persist(){try{localStorage.setItem('gsu-console-v2',JSON.stringify(S))}catch(e){}schedulePublish();}
+// Every change goes through act(): it remembers the previous state for Undo, saves, and redraws.
+function act(fn,soft){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();fn();if(S)delete S.fresh;persist();if(soft){pend=true;setTimeout(()=>{if(pend&&!pdown){pend=false;render()}},500);}else{pend=false;render();}}
+let pend=false,pdown=false;
+// A short message at the bottom of the screen.
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400);}
+
+// ---------- people, quorum ----------
+// The current meeting, and whether it's a Board meeting (rather than a General Meeting).
+const M=()=>S.m;
+const bod=()=>M().body==='bod';
+const person=id=>S.roster.find(p=>p.id===id)||M().extra.find(p=>p.id===id);
+const nameOf=id=>person(id)?.name||'';
+const A=id=>M().att[id]||{};
+const isIn=id=>['present','proxy'].includes(A(id).st)&&!A(id).left;
+// Voting members in the room: present or by proxy, and not marked as having left.
+const voters=()=>S.roster.filter(p=>isIn(p.id)).map(p=>({p,name:A(p.id).st==='proxy'?(A(p.id).proxy||'Proxy')+' (proxy for '+p.name+')':p.name}));
+// At a General Meeting: members confirmed on the app, plus the headcount of others in the room.
+const gmApp=()=>Object.values(M().confirm||{}).filter(c=>c.gm).length;
+const vp=()=>bod()?voters().length:(+M().headcount||0)+gmApp();
+const R=()=>S.roster.length;
+// Summer quorum applies May to August unless set by hand in Prepare (§9.5).
+const summer=()=>M().summerOv==='on'?true:M().summerOv==='off'?false:[5,6,7,8].includes(+String(M().date).slice(5,7));
+// Quorum: 33% of ratified Directors rounded up, with at least 6 present (§9.2, §9.5.4).
+// Summer quorum is half, with Executives not counted (§9.5.3). General Meetings need 30 (§9.1).
+const qStd=()=>bod()?Math.max(1,Math.ceil(33*R()/100)):30;
+const qNeed=()=>summer()?Math.ceil(qStd()/2):qStd();
+const qCounted=()=>bod()?voters().filter(v=>!(summer()&&v.p.kind==='exec')).length:vp();
+const qmet=()=>bod()?qCounted()>=qNeed()&&vp()>=6:vp()>=qNeed();
+// The chair only has a vote if they are a ratified Director who is present.
+const chairVoting=()=>bod()&&S.roster.some(p=>p.id===M().chair)&&isIn(M().chair);
+const curItem=()=>M().agenda[M().cur];
+
+// ---------- motions ----------
+// The motions on the floor form a stack: the last one is the one being dealt with now.
+const top=()=>M().stack[M().stack.length-1];
+const tp=mo=>S.types.find(t=>t.id===mo.tid)||S.types[0];
+const tname=mo=>mo.k==='main'?tp(mo).name:(mo.k==='orders'&&mo.thrOverride?'Set aside the orders of the day':B[mo.k].n);
+const debatable=mo=>mo.k==='main'?true:mo.k==='amend'?debatable(M().stack.find(x=>x.id===mo.target)||{k:'main'}):!!B[mo.k].d;
+const amendable=mo=>mo.k==='main'||(B[mo.k]&&B[mo.k].a&&mo.k!=='amend')||(mo.k==='amend'&&(mo.deg||1)<2);
+const rank=mo=>mo.k==='main'?1:(B[mo.k].r||8.5);
+// The vote a motion needs: thr = threshold, base = what it's counted against.
+function rule(mo){if(mo.k==='main'){const t=tp(mo);return {thr:t.thr,base:t.base,ref:t.ref}}return {thr:mo.thrOverride||B[mo.k].thr,base:'cast',ref:B[mo.k].ref||'RONR'};}
+function thrText(thr,base,mo){
+ if(thr==='appeal')return 'Majority or a tie upholds the chair';
+ if(thr==='rescind')return mo&&mo.notice?'Majority (notice was given)':'2/3rds, or a majority of all ratified Directors';
+ if(thr==='chair')return 'No vote: the chair rules';
+ if(thr==='none')return 'No vote';
+ return THR[thr]+' of '+BASE[base];
+}
+const ruleLabel=mo=>{const r=rule(mo);return (mo.k==='objection'?'2/3rds to sustain the objection':thrText(r.thr,r.base,mo))+(r.ref&&r.ref!=='RONR'?' (§'+r.ref+')':'');};
+
+// Is this motion in order right now? Returns '' if it is, otherwise the reason it isn't.
+function inOrder(k,tid){
+ const m=M(),t=top();
+ if(!m.started)return 'The meeting hasn\'t been called to order yet.';
+ if(m.adjourned)return 'The meeting is adjourned.';
+ if(m.recess&&k!=='adjourn')return 'The meeting is in recess. Resume first.';
+ if(t&&t.stage==='second')return 'The chair has to deal with the seconder for the current motion first.';
+ if(!qmet()&&!NOQ.includes(k))return 'There is no quorum. Without quorum the meeting can only adjourn, recess, or fix a time to continue.';
+ if(k==='main'){
+  if(t)return 'Only one main motion can be on the floor. Finish or set aside the current one first.';
+  if(tid){const ty=S.types.find(x=>x.id===tid);if(ty&&ty.noLesser&&summer())return 'By-Laws can\'t be changed under the reduced summer quorum (9.5.2).';}
+  return '';
+ }
+ const b=B[k];
+ if(b.c==='bring'){
+  if(t)return 'Only when nothing is on the floor.';
+  if(k==='taketable'&&!m.tabled.length)return 'Nothing has been tabled.';
+  if(k==='reconsider'&&!m.log.some(l=>l.snap))return 'No votes at this meeting to reconsider.';
+  if(k==='rescind'&&!m.log.some(l=>l.snap&&l.y&&!l.rescinded))return 'Nothing has been adopted at this meeting. (For older decisions, make a main motion to rescind.)';
+  return '';
+ }
+ if(b.c==='inc'){
+  if(k==='division')return 'Call for a division during a vote: use the Division button on the vote.';
+  if(k==='appeal')return m.lastRuling?'':'There\'s no chair ruling to appeal. An appeal must come right after the ruling.';
+  if(k==='objection')return t&&t.k==='main'&&m.stack.length===1&&!t.debated?'':'Only right after a main motion is stated, before any debate.';
+  if(k==='divq')return t&&t.k==='main'?'':'There needs to be a main motion on the floor.';
+  if(k==='withdraw')return t?'':'There\'s nothing on the floor to withdraw.';
+  if(k==='extend')return bod()||m.end?'':'No time limit is set for this meeting.';
+  return '';
+ }
+ if(!t)return b.c==='sub'?'There needs to be a main motion on the floor.':'';
+ if(k==='amend')return amendable(t)?'':(t.k==='amend'?'Only two levels of amendment are allowed.':'The motion on the floor can\'t be amended.');
+ if(b.r<=rank(t))return '"'+tname(t)+'" outranks it and is pending. Deal with that first.';
+ if(k==='pindef'&&t.k!=='main')return 'Only while the main motion itself is immediately pending.';
+ if((k==='prevq'||k==='limit')&&!m.stack.some(debatable))return 'Nothing debatable is pending.';
+ return '';
+}
+// What comes next for a motion: a seconder, debate, the vote, a chair's ruling, or an answer.
+function stageFor(mo){
+ const b=B[mo.k];
+ if(b&&b.s&&!mo.seconder)return 'second';
+ if(b&&b.thr==='chair')return 'ruling';
+ if(b&&b.thr==='none')return 'answer';
+ if(mo.k==='withdraw')return 'consent';
+ if(mo.k==='main'&&!mo.seconder)return 'second';
+ if(mo.closed)return 'vote';
+ return debatable(mo)?'debate':'vote';
+}
+// Works out whether a vote passes and how many votes in favour it needs.
+function pass(mo){
+ if(mo.vp)vpSum(mo);
+ const r=rule(mo),v=mo.v,cv=chairVoting()?v.cv:'';
+ const a=(+v.a||0)+(cv==='aye'?1:0),n=(+v.n||0)+(cv==='nay'?1:0);
+ const X=r.base==='present'?Math.max(0,vp()-(mo.excused||[]).length):r.base==='entire'?(bod()?R():vp()):a+n;
+ let ok,need;
+ if(r.thr==='appeal'){ok=a>=n;need=n;}
+ else if(r.thr==='rescind'){if(mo.notice){need=n+1;ok=a>n}else{need=Math.max(1,2*n);ok=(a>0&&a>=2*n)||a>R()/2}}
+ else if(r.base==='cast'){need=r.thr==='maj'?n+1:r.thr==='2/3'?Math.max(1,2*n):Math.max(1,3*n);ok=a>=need;}
+ else{need=r.thr==='maj'?Math.floor(X/2)+1:r.thr==='2/3'?Math.ceil(2*X/3):Math.ceil(3*X/4);ok=a>=need;}
+ return {ok,need,a,n,ab:+v.ab||0,X,tie:a===n,base:r.base,thr:r.thr};
+}
+
+// ---------- time ----------
+function endDate(){const e=M().end;if(!e)return null;const [h,mi]=e.split(':').map(Number);const d=new Date();d.setHours(h,mi,0,0);return d;}
+function remMin(){const d=endDate();return d?(d-Date.now())/60000:null;}
+const fmtT=hm=>{if(!hm)return '';const [h,m]=hm.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})};
+const addMin=(hm,mins)=>{const [h,m]=hm.split(':').map(Number);const t=h*60+m+mins;return String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+// ---------- logging ----------
+// Adds an entry to the meeting log, which the minutes are written from.
+function ev(title,sub,extra){M().log.push({t:now(),item:M().cur,kind:'event',title,sub:sub||'',cam:M().camera,...extra});}
+function logMotion(mo,res,y,sub){
+ const m=M();
+ m.log.push({t:now(),item:m.cur,kind:mo.k==='main'?'motion':'proc',title:tname(mo),text:mo.text,mover:mo.mover,seconder:mo.seconder,res,y:y?1:0,sub,cam:m.camera&&!(mo.k==='main'&&tp(mo).id==='uncamera'),snap:mo.k==='main'?{k:'main',tid:mo.tid,text:mo.text,mover:mo.mover,seconder:mo.seconder}:null});
+}
+// Once debate is closed, the motion goes straight to the vote.
+function settle(){const t=top();if(t&&t.closed&&t.stage==='debate')t.stage='vote';}
+// Ends the meeting. Anything still pending becomes unfinished business.
+function adjournNow(why){const m=M();const un=m.stack.filter(x=>x.k==='main').concat(m.agenda.filter((x,i)=>!x.done&&i>m.cur&&x.type!=='adjourn').map(x=>({text:x.t})));m.unfinished=un.map(x=>x.text).join('; ');m.stack=[];m.adjourned=now();ev('Meeting adjourned',why);m.agenda.forEach((x,i)=>{if(i<=m.cur)x.done=true});const ai=m.agenda.findIndex(x=>x.type==='adjourn');if(ai>=0){m.agenda[ai].done=true;m.cur=ai}}
+
+// Carries out the result of a vote: what a carried motion does (amend, table, refer, recess,
+// go in camera, ratify a Director, change the agenda...).
+function finish(mo,ok){
+ const m=M();m.stack.pop();
+ const main=m.stack[0],t=top();
+ if(!ok){if(mo.agApply)m.agDraft=null;settle();return;}
+ if(mo.k==='main'){
+  const ty=tp(mo);
+  if(ty.ratify&&mo.rat){const r=mo.rat;let id=r.extraId;const ex=m.extra.find(x=>x.id===id);if(ex)m.extra=m.extra.filter(x=>x.id!==id);id=id||nid();S.roster.push({id,name:r.name,pos:r.pos,kind:r.kind||'elected'});m.att[id]={st:'present',arr:now()};ev(r.name+' joined the Board as a voting Director','Quorum is now '+qNeed()+'.');}
+  if(ty.id==='camera'){m.camera=true;m.camLog=(m.camLog||[]).concat({in:now(),item:m.cur});}
+  if(ty.id==='uncamera'){m.camera=false;const c=(m.camLog||[])[(m.camLog||[]).length-1];if(c&&!c.out){c.out=now();c.outItem=m.cur;}}
+  if(ty.id==='record')m.recording=true;
+  if(mo.agApply&&m.agDraft)applyAgDraft();
+  if(mo.agAdopt){m.agendaAdopted=true;if(!mo.agApply)m.agDraft=null;}
+  if(ty.id==='leave'){const it=m.agenda.find(x=>x.id===mo.forItem);if(it)it.leave=true;}
+ }
+ switch(mo.k){
+  case 'amend':if(t){t.text=mo.text;t.amended=true;if(mo.agApply)t.agApply=1}break;
+  case 'table':if(main){main.stage=main.seconder?'debate':'second';main.closed=false;m.tabled.push(main);m.stack=[]}break;
+  case 'postpone':if(main){main.when=mo.text;main.closed=false;main.stage='debate';m.postponed.push(main);m.stack=[]}break;
+  case 'refer':if(main){main.when=mo.text;main.closed=false;main.stage='debate';m.referred.push(main);m.stack=[]}break;
+  case 'pindef':if(main){logMotion(main,'Killed',0,'Postponed indefinitely.');m.stack=[]}break;
+  case 'objection':if(main){logMotion(main,'Not considered',0,'Objection to consideration sustained.');m.stack=[]}break;
+  case 'withdraw':if(t){m.stack.pop();ev('Withdrawn: '+tname(t),t.text)}break;
+  case 'prevq':(mo.scope==='all'?m.stack:[t]).forEach(x=>{if(x){x.closed=true;if(x.stage==='debate')x.stage='vote'}});break;
+  case 'limit':if(t)t.limit=mo.text;break;
+  case 'divq':if(main){const parts=mo.text.split('\n').map(s=>s.trim()).filter(Boolean);m.stack=parts.reverse().map(p=>({...main,id:nid(),text:p,divided:true,stage:'debate',v:{a:0,n:0,ab:0,cv:''}}))}break;
+  case 'adjourn':adjournNow('On a motion to adjourn.');break;
+  case 'recess':m.recess=mo.text||'short break';break;
+  case 'extend':m.end=addMin(m.end||'20:00',+mo.mins||15);ev('Meeting extended to '+fmtT(m.end));break;
+  case 'taketable':{const it=m.tabled.splice(mo.pick,1)[0];if(it)m.stack.push(it);break}
+  case 'reconsider':{const l=m.log[mo.pick];if(l&&l.snap)m.stack.push({...l.snap,id:nid(),stage:'debate',v:{a:0,n:0,ab:0,cv:''}});break}
+  case 'rescind':{const l=m.log[mo.pick];if(l)l.rescinded=true;break}
+ }
+ settle();
+}
+// "Carried" / "Defeated", or the wording for appeals and objections.
+function verdictWords(mo,ok){return mo.k==='appeal'?(ok?'Chair upheld':'Chair overruled'):mo.k==='objection'?(ok?'Objection sustained':'Objection fails'):(ok?'Carried':'Defeated');}
+// Records the vote on the motion being dealt with. When it was the item's own motion,
+// the meeting moves on to the next agenda item.
+function record(how){
+ const mo=top();if(!mo)return;
+ act(()=>{
+  const p=pass(mo),uc=how==='uc',ok=uc||p.ok;
+  let sub=uc?'By unanimous consent.':mo.k==='appeal'?`Uphold ${p.a}, overrule ${p.n}, abstaining ${p.ab}. A majority or a tie upholds the chair.`:`For ${p.a}, against ${p.n}, abstaining ${p.ab}${mo.v.cv&&chairVoting()?' (includes the chair\'s vote)':''}. Needs ${ruleLabel(mo).charAt(0).toLowerCase()+ruleLabel(mo).slice(1)}.`;
+  if(mo.excused&&mo.excused.length)sub+=' Left the room for the vote (19.4): '+mo.excused.map(nameOf).join(', ')+'.';
+  logMotion(mo,verdictWords(mo,ok),ok,sub);
+  const itBefore=curItem();
+  finish(mo,ok);
+  let msg=verdictWords(mo,ok);
+  const m=M(),it=curItem();
+  if(mo.k==='main'&&!m.stack.length&&!m.adjourned&&it&&it===itBefore&&m.cur<m.agenda.length-1){
+   const settles=(it.type==='agenda'&&mo.agAdopt&&ok)||(it.type==='minutes'&&ok)||(it.type==='motion'&&mo.itemMain);
+   if(settles){it.done=true;m.cur++;m.itemAt=Date.now();m.postOrder=false;msg+='. Next: '+(curItem().t||ITYPES[curItem().type]);setTimeout(()=>{const c=$('#cur');if(c&&c.getBoundingClientRect().top<0)c.scrollIntoView({block:'start'})},0);}
+  }
+  toast(msg);
+ });
+}
+
+// ---------- rendering ----------
+// Redraws whichever page is showing, keeping the cursor where the secretary was typing.
+function render(){
+ let keep=null;{const ae=document.activeElement;keep={el:ae,q:'',vals:[...document.querySelectorAll('#v-run input[id]')].filter(x=>x.type!=='checkbox'&&x.value&&!/^(vp?-|hc$)/.test(x.id)).map(x=>[x.id,x.value])};
+  if(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.closest('.view')){keep.q=ae.id?'#'+CSS.escape(ae.id):(['notes','spknotes','talknotes','qans'].map(k=>ae.dataset[k]!=null?`[data-${k}="${CSS.escape(ae.dataset[k])}"]`:'').find(Boolean)||'');keep.s=ae.selectionStart;keep.e=ae.selectionEnd;}}
+ const m=M(),V=['run','setup','minutes','rules'];let view=(location.hash||'').slice(1);if(!V.includes(view))view=m.started||m.prepared?'run':'setup';
+ V.forEach(v=>{$('#v-'+v).hidden=v!==view;$('#n-'+v).classList.toggle('on',v===view)});
+ $('#hsub').textContent=m.title+' · '+new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric',year:'numeric'});
+ const q=$('#qchip');q.className=qmet()?'':'no';
+ q.innerHTML=bod()?`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} voting here · ${qNeed()} needed${summer()?' (summer)':''}`:`<b>${qmet()?'Quorum met':'No quorum'}</b>${vp()} members · ${qNeed()} needed`;
+ $('#undoB').disabled=!hist.length;
+ $('#dl-v').innerHTML=voters().map(v=>`<option value="${esc(v.name.replace(/ \(proxy for.*\)$/,''))}">`).join('');
+ try{tick()}catch(e){showErr('timers',e)}
+ try{if(!$('#v-run').hidden)renderRun()}catch(e){showErr('meeting screen',e)}
+ try{if(!$('#v-setup').hidden)renderSetup()}catch(e){showErr('set up',e)}
+ try{if(!$('#v-minutes').hidden)renderMinutes()}catch(e){showErr('minutes',e)}
+ try{if(!$('#v-rules').hidden)renderRules()}catch(e){showErr('rules',e)}
+ if(sheetKind==='att')$('#sheet').innerHTML=attSheet();
+ if(sheetKind==='ag')$('#sheet').innerHTML=agSheet();
+ try{renderLive();renderGate()}catch(e){showErr('live',e)}
+ if(keep){if(keep.q){const n=document.querySelector(keep.q);if(n&&n!==keep.el){if(n.value!==keep.el.value&&!/^v/.test(n.id))n.value=keep.el.value;n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(e){}}}
+  keep.vals.forEach(([id,v])=>{const n=document.getElementById(id);if(n&&!n.value&&n!==document.activeElement)n.value=v});}
+}
+// The Run meeting page: agenda list, motions set aside, the current item, the floor, the vote
+// and the Motions & points menu.
+function renderRun(){
+ const m=M();
+ $('#rail').innerHTML=m.agenda.map((it,i)=>{
+  const res=m.log.filter(l=>l.item===i&&l.kind==='motion').map(l=>l.res+': '+String(l.text||'').replace(/^that\s+/i,'').slice(0,70)+(String(l.text||'').length>78?'…':''));
+  const cur=i===m.cur&&!m.adjourned,st=cur?(m.started?'Now':'Start here'):it.done?'Done':it.mins?it.mins+' min':'';
+  return `<li><button data-act="goto" data-i="${i}" class="${cur?'cur':''} ${it.done?'done':''}" ${cur?'aria-current="step"':''}><span class="n">${i+1}</span><span class="t">${esc(it.t||ITYPES[it.type])}</span><span class="st">${st}</span>${res.length?`<span class="rs">${res.map(esc).join('<br>')}</span>`:''}</button></li>`;}).join('')||'<li class="hint">No agenda yet. Add one in Set up.</li>';
+ const ab=$('#agamendB');if(ab)ab.hidden=!m.agendaAdopted||!!m.adjourned;
+ {const can=m.started&&!m.adjourned&&!m.stack.length,grp=[['tabled','On the table','Take from the table'],['postponed','Postponed','Take up now'],['referred','With a committee','Committee reported: take up']];
+  const h=grp.map(([k,lab,btn])=>(m[k]||[]).length?`<h3 style="margin:14px 0 6px;font-size:17px">${lab}</h3>`+m[k].map((x,i)=>`<div class="shelfi"><div><div class="kind">${esc(tname(x))}${x.when?' · '+esc(x.when):''}</div><div>${esc(x.text)}</div></div>${k==='tabled'?`<button type="button" class="sm" data-act="new" data-k="taketable" ${can?'':'disabled'}>${btn}</button>`:`<button type="button" class="sm" data-act="takeup" data-s="${k}" data-i="${i}" ${can?'':'disabled'}>${btn}</button>`}</div>`).join(''):'').join('');
+  $('#shelf').innerHTML=h?`<div class="shelfbox">${h}${can?'':'<p class="hint">Available when nothing is on the floor.</p>'}</div>`:'';}
+ $('#cur').innerHTML=itemHTML();
+ $('#after').innerHTML=afterHTML;
+ const vmo=top();
+ $('#votebox').innerHTML=vmo&&vmo.stage==='vote'?`<div class="vpanel"><div class="kind">Vote now${M().stack.length>1?' · then back to the motion below it':''}</div><h3 style="margin:2px 0 10px;font-size:22px">${esc(tname(vmo))}</h3>${votePanel(vmo)}</div>`:'';
+ renderRes();
+ $('#menu').innerHTML=GROUPS.map(([g,sub,ks])=>`<h3>${g} <small>${sub}</small></h3>`+ks.map(k=>{const why=inOrder(k),b=B[k];const meta=why?'Out of order now':k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[b.thr]].join(' · ');return `<button class="mb ${why?'out':''}" data-act="new" data-k="${k}"><span class="nm">${k==='main'?'Someone makes a motion':esc(b.n)}</span><span class="meta">${esc(meta)}</span></button>`}).join('')).join('');
+}
+let afterHTML='';
+// The current agenda item: the chair's line, what to do, and what's on the floor.
+function itemHTML(){
+ const m=M(),it=curItem();afterHTML='';
+ if(!it)return `<div class="panel"><h2>No agenda</h2><p>Add agenda items in <a href="#setup">Set up</a>.</p></div>`;
+ const n=m.agenda.length,nx=m.agenda[m.cur+1];
+ let body='';
+ if(m.adjourned)body=`<p class="script">“There being no further business, this meeting is adjourned.”</p><p>Adjourned at <b>${esc(m.adjourned)}</b>.${m.unfinished?' Unfinished business: '+esc(m.unfinished)+'.':''}</p><div class="row"><a href="#minutes"><button class="pri" type="button">Open the draft minutes</button></a><button type="button" data-act="newmeeting">Prepare the next meeting</button></div><p class="hint">Copy the minutes first: starting a new meeting clears this one (Undo can bring it back).</p>`;
+ else if(m.recess)body=`<div class="banner"><span>In recess: ${esc(m.recess)}</span><button data-act="resume">Resume the meeting</button></div>`;
+ if(!m.adjourned&&(it.docs||[]).length)body+=`<div class="blk" style="margin-top:0;padding-top:0;border:0"><b style="font-size:15px">Documents</b>${docsHTML(it,false)}</div>`;
+ if(!m.started&&it.type!=='order'&&!m.adjourned){const oi=m.agenda.findIndex(x=>x.type==='order');body+=`<div class="banner"><span>The meeting hasn't been called to order yet. Take attendance and call to order first; motions aren't in order until then.</span>${oi>=0?`<button data-act="goto" data-i="${oi}">Go to Call to Order</button>`:''}</div>${it.type==='land'?`<p class="landack">${esc(S.land)}</p>`:''}`;}
+ else if(!m.adjourned){body+=typeBody(it);if(['agenda','minutes','camera'].includes(it.type)&&m.started)body+=spk(it);}
+ const floor=m.stack.length?`<div class="floor"><h3 style="margin-bottom:8px">On the floor <span class="hint" style="font-family:Inter">${m.stack.length>1?'resolve the top one first':''}</span></h3>${[...m.stack].reverse().map((mo,i)=>card(mo,i===0)).join('')}</div>`:'';
+ const tm='';
+ const notes=it.type==='order'&&!m.started?'':`<div class="blk"><label class="fld" for="notes">${it.type==='report'||it.type==='discussion'||it.type==='other'?'Other notes for this item':'Notes for the minutes'}${m.camera?' (IN CAMERA: confidential, kept out of the public minutes)':''}<textarea id="notes" data-notes="${it.id}" placeholder="${m.camera?'Confidential in-camera notes…':'Key points, questions asked, who answered…'}">${esc(m.camera?(it.camNotes||''):it.notes)}</textarea></label>
+ <div style="margin-top:14px"><b style="font-size:15px">Action items</b>${m.actions.length?`<ul class="log" style="margin:6px 0 8px">${m.actions.map((x,i)=>`<li style="grid-template-columns:minmax(0,1fr) max-content"><span><b>${esc(x.who)}</b>: ${esc(x.what)}${x.when?' <span class="hint">by '+esc(x.when)+'</span>':''}<span class="hint"> · from ${esc((m.agenda[x.item]||{}).t||'the meeting')}${x.cam?' · in camera':''}</span></span><button type="button" class="sm" data-act="aidel" data-i="${i}" aria-label="Remove action item">Remove</button></li>`).join('')}</ul>`:'<p class="hint" style="margin:4px 0 8px">None yet. They go into the minutes.</p>'}<div class="three"><input id="ai-who" list="dl-v" placeholder="Who" aria-label="Who"><input id="ai-what" placeholder="What needs doing" aria-label="What"><input id="ai-when" placeholder="By when (optional)" aria-label="By when"></div><div class="row" style="margin-top:8px"><button type="button" data-act="addai" class="sm">Add action item</button></div></div></div>`;
+ const clear=!m.stack.length&&m.started&&!m.adjourned;
+ const nav=`<div class="navrow"><button data-act="goto" data-i="${m.cur-1}" ${m.cur===0?'disabled':''}>Previous item</button>${nx&&!m.adjourned?`<button class="${clear?'pri':''}" data-act="next" ${m.started?'':'disabled'}>${clear?'Floor is clear. ':''}Next: ${esc(nx.t||ITYPES[nx.type])}</button>`:''}</div>`;
+ afterHTML=(notes||nav)?`<div class="agbox">${notes.replace('class="blk"','')}${nav}</div>`:'';
+ return `<div class="panel"><div class="ih"><div><div class="kind">Item ${m.cur+1} of ${n} · ${ITYPES[it.type]}${m.camera?' <span class="chip m">In camera</span>':''}</div><h2>${esc(it.t||ITYPES[it.type])}</h2></div>${tm}</div>${body}${floor}</div>`;
+}
+// Quorum summary boxes.
+function quoBox(){
+ const m=M();
+ if(!bod())return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${vp()}</b><span>members present</span></div><div><b>${qNeed()}</b><span>quorum (§9.1)</span></div></div>`;
+ return `<div class="qbox"><div class="${qmet()?'':'bad'}"><b>${qCounted()}</b><span>counting toward quorum${summer()?' (Executives excluded, §9.5.3)':''}</span></div><div><b>${qNeed()}</b><span>needed: ${summer()?'half of ':''}33% of ${R()} ratified (§9.${summer()?'5':'2'})</span></div><div class="${vp()>=6?'':'bad'}"><b>${vp()}</b><span>voting present (6 minimum, §9.5.4)</span></div></div>`;
+}
+// What each kind of agenda item shows (call to order, agenda approval, reports, motions...).
+function typeBody(it){
+ const m=M(),t=top();
+ switch(it.type){
+ case 'order':
+  if(!m.started)return `<p class="script">“Before I call the meeting to order, let's confirm attendance.”</p>${quoBox()}${summer()?'<p class="hint"><b>Summer quorum applies</b> (May to August, §9.5). By-Laws can\'t be changed tonight.</p>':''}<div id="attinline">${attHTML()}</div><div class="two blk"><label class="fld">Chair<select id="m-chair">${chairOpts()}</select></label><label class="fld">Recording secretary<input id="m-sec" value="${esc(m.sec)}" placeholder="Name"></label></div><div class="row"><button class="pri" data-act="callorder" ${qmet()?'':'disabled'}>Call the meeting to order</button>${qmet()?'':`<button data-act="noquorum">No quorum: reschedule (§9.2.1)</button>`}</div>${qmet()?'':'<p class="hint">Without quorum the meeting must be rescheduled for 24 hours to 7 days later.</p>'}`;
+  return `<div class="called"><b>Called to order at ${esc(m.started)}</b>${m.chair?' by '+esc(nameOf(m.chair)):''}. ${qCounted()} Directors present; quorum is ${qNeed()}.</div><p class="script">“I call this ${esc(m.title)} to order at ${esc(m.started)}${/\.$/.test(m.started)?'':'.'}”</p><div class="check"><span><b>Non-members identify themselves.</b> Ask anyone who isn't on the Board to identify themselves (§8.8).</span><button data-act="addperson">Add a guest</button></div><div class="check"><span><b>Recording?</b> If anyone wants to record, it needs 2/3rds of members present, as early as possible (§8.11.2).${m.recording?' <b>Recording authorized.</b>':''}</span><button data-act="premotion" data-tid="record" data-text="That the recording of this meeting be authorized.">Motion to record</button></div><div class="check"><span><b>Attendance</b> can be updated any time. Late arrivals and departures are timestamped.</span><button data-act="attsheet">Attendance</button></div>${(()=>{const n=m.agenda[m.cur+1];return n?`<div class="row" style="margin-top:16px"><button class="pri" data-act="next" style="font-size:17px;padding:12px 22px">Next: ${esc(n.t||ITYPES[n.type])} →</button></div>`:''})()}`;
+ case 'land':return `<p class="landack">${esc(S.land)}</p>`;
+ case 'agenda':{
+  if(m.agendaAdopted)return `<p>The agenda has been adopted.</p><p class="hint">To change it now, use “Amend the agenda” on the agenda list. That needs 2/3rds.</p>`;
+  const ch=agDiff();
+  return `<p class="script">“You've all received the agenda. Are there any changes?”</p><p class="hint">As members propose changes, make them below. Then move approval “as amended”. If nobody objects, it can pass by unanimous consent.</p>${agEditor()}${t&&t.agAdopt&&ch.length&&!t.agApply&&t.stage!=='vote'?`<div class="row" style="margin-top:12px"><button class="pri" data-act="agamendmotion">Move these changes as an amendment</button><span class="hint">Members propose changes to the motion on the floor as amendments.</span></div>`:''}${t&&t.k==='amend'&&t.agApply?'<p class="hint" style="margin-top:10px"><b>The changes above are being voted on as an amendment.</b> They only take effect if it carries.</p>':''}${t?'':`<div class="row" style="margin-top:12px">${ch.length?`<button class="pri" data-act="agmotion" data-k="pre">Motion to approve the agenda as amended</button>`:`<button class="pri" data-act="premotion" data-tid="ord" data-adopt="1" data-text="That the agenda be approved as circulated.">Motion to approve the agenda as circulated</button>`}</div>`}`;}
+ case 'minutes':return `<p class="script">“Are there any errors or omissions in the minutes? … Is there a motion to approve them?”</p><p class="hint">Note any corrections below; they become part of the motion if approved “as amended”.</p>${t?'':`<div class="row"><button class="pri" data-act="premotion" data-tid="ord" data-text="${esc('That the '+(it.t||'minutes').replace(/^approval of (the )?/i,'').replace(/^Minutes/,'minutes')+' be approved as circulated.')}">Motion to approve the minutes</button><button data-act="premotion" data-tid="ord" data-text="${esc('That the '+(it.t||'minutes').replace(/^approval of (the )?/i,'').replace(/^Minutes/,'minutes')+' be approved as amended.')}">…as amended</button></div>`}`;
+ case 'report':return `<p class="script">“We'll now hear ${esc(it.t.toLowerCase())}. Questions will follow.”</p><p class="hint">Reports are for information and don't need a vote. If something in a report needs a decision, someone makes a motion.</p>${spk(it)}`;
+ case 'motion':{
+  const ty=S.types.find(x=>x.id===it.tid)||S.types[0];
+  const lateBlock=it.late&&!it.leave?`<div class="banner"><span>Late document: not circulated 5 days ahead. It needs special leave of the Board before it can be discussed (§8.4.4).</span><button data-act="premotion" data-tid="leave" data-text="${esc('That the Board grant special leave to consider “'+it.t+'”.')}" data-for="${it.id}">Motion for special leave</button></div>`:'';
+  const lesser=ty.noLesser&&summer()?`<div class="banner">Out of order tonight: By-Laws can't be changed under the summer reduced quorum (§9.5.2).</div>`:'';
+  if(it.moved)return `${t?'':`<p class="hint">This motion has been dealt with; the result is in the agenda below. Move on when ready.</p><button type="button" class="sm" data-act="unmove">Not actually dealt with? Bring the prepared motion back</button>`}${spk(it)}`;
+  return `${lateBlock}${lesser}<div class="prep"><div class="kind">${esc(ty.name)} <span class="chip ${ty.thr!=='maj'||ty.base!=='cast'?'g':''}">Needs ${esc(thrText(ty.thr,ty.base).toLowerCase())}</span>${ty.ref&&ty.ref!=='RONR'?`<span class="chip">§${esc(ty.ref)}</span>`:''}${ty.notice?`<span class="chip g">Notice: ${esc(ty.notice)}</span>`:''}</div><div class="mtext">${esc(it.text||'No wording prepared yet.')}</div><div class="who">${it.mover?'Mover: '+esc(it.mover):'Mover not set'}${it.seconder?' · Seconder: '+esc(it.seconder):''}</div>${ty.excuse?'<p class="hint">Anyone directly affected must leave the room for the vote (§19.4). You can excuse them on the vote screen.</p>':''}</div>${it.moved||t?'':`<div class="row" style="margin-top:12px"><button class="pri" data-act="putfloor" ${(it.late&&!it.leave)||(ty.noLesser&&summer())?'disabled':''}>Put this motion on the floor</button><button data-act="premotion" data-tid="${esc(it.tid)}" data-text="${esc(it.text)}" data-itemmain="1">Edit, then put on the floor</button></div>`}${spk(it)}`;}
+ case 'camera':return m.camera?`<p class="script">“We are now in camera.”</p><p class="hint">Notes taken now stay out of the public minutes. Only the time in and out is recorded, plus any motions you choose to report.</p>${t?'':'<button class="pri" data-act="premotion" data-tid="uncamera" data-text="That the Board come out of camera.">Motion to come out of camera</button>'}`:`<p class="script">“Is there a motion to move in camera?”</p><p class="hint">Guests and non-members will be asked to leave.</p>${t?'':'<button class="pri" data-act="premotion" data-tid="camera" data-text="That the Board move in camera.">Motion to go in camera</button>'}`;
+ case 'other':return `<p class="script">“Is there any other business?”</p>${spk(it)}`;
+ case 'adjourn':return `<p class="script">“If there is no further business, I declare this meeting adjourned.”</p><p class="hint">When all items are done and no other business comes forward, the chair adjourns without a vote (§8.4.1). A motion to adjourn is also fine.</p><div class="row"><button class="pri" data-act="declareadj" ${t?'disabled':''}>Chair declares the meeting adjourned</button><button data-act="new" data-k="adjourn">Motion to adjourn</button></div>`;
+ default:return `<p class="script">“We'll now discuss ${esc(it.t.toLowerCase())}.”</p>${spk(it)}`;
+ }
+}
+// Proposed agenda changes are kept as a draft until the vote on them carries.
+function agDraft(){const m=M();if(!m.agDraft)m.agDraft=m.agenda.map(x=>({id:x.id,t:x.t,type:x.type}));return m.agDraft;}
+function agDiff(){const m=M();if(!m.agDraft||!Array.isArray(m.agDraft))return [];const d=m.agDraft,ids=new Set(m.agenda.map(x=>x.id)),dids=new Set(d.map(x=>x.id)),out=[];
+ d.forEach((x,i)=>{if(!ids.has(x.id))out.push('add “'+x.t+'” as item '+(i+1))});
+ m.agenda.forEach(x=>{if(!dids.has(x.id))out.push('remove “'+x.t+'”')});
+ const a=m.agenda.filter(x=>dids.has(x.id)).map(x=>x.id),b=d.filter(x=>ids.has(x.id)).map(x=>x.id);
+ b.forEach((id,i)=>{if(a[i]!==id&&a.indexOf(id)>i){}});
+ b.forEach((id,i)=>{const j=a.indexOf(id);if(j!==i&&(i===0||a.indexOf(b[i-1])>j)){const x=d.find(y=>y.id===id);out.push('move “'+x.t+'” to item '+(d.indexOf(x)+1))}});
+ return out;}
+function applyAgDraft(){const m=M(),d=m.agDraft;if(!d)return;const curId=m.agenda[m.cur]?.id;
+ m.agenda=d.map(x=>{const o=m.agenda.find(y=>y.id===x.id);return o?Object.assign(o,{t:x.t}):blankItem({id:x.id,t:x.t,type:x.type})});
+ const ci=m.agenda.findIndex(x=>x.id===curId);m.cur=ci>=0?ci:Math.min(m.cur,m.agenda.length-1);m.agDraft=null;}
+function agEditor(){const m=M(),d=agDraft(),ids=new Set(m.agenda.map(x=>x.id)),ch=agDiff();
+ return `<div class="prep"><b>Agenda${ch.length?' with proposed changes':''}</b><ol style="list-style:none;margin:8px 0;padding:0">${d.map((x,i)=>`<li class="row" style="padding:4px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap"><span class="hint" style="margin:0;min-width:1.6em">${i+1}.</span><span style="flex:1">${esc(x.t)}${ids.has(x.id)?'':' <span class="chip g">new</span>'}</span><button type="button" class="sm" data-act="agdmv" data-i="${i}" data-d="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" class="sm" data-act="agdmv" data-i="${i}" data-d="1" aria-label="Move down" ${i<d.length-1?'':'disabled'}>↓</button><button type="button" class="sm" data-act="agddel" data-i="${i}" aria-label="Remove ${esc(x.t)}" ${i===m.cur&&m.started?'disabled':''}>×</button></li>`).join('')}</ol>
+ <div class="row"><input id="agd-t" placeholder="New item, e.g. Presentation from MUNSU" aria-label="New agenda item"><select id="agd-type" aria-label="Item type" style="flex:0 1 170px">${Object.entries(ITYPES).filter(([k])=>!['order','adjourn'].includes(k)).map(([k,v])=>`<option value="${k}" ${k==='discussion'?'selected':''}>${v}</option>`).join('')}</select><button type="button" data-act="agdadd">Add</button></div>
+ ${ch.length?`<p style="margin:10px 0 0"><b>Changes:</b> ${esc(ch.join('; '))}. <button type="button" class="sm" data-act="agdreset">Undo all changes</button></p>`:''}</div>`;}
+function agSheet(){const ch=agDiff();return `<h2 id="sh">Amend the agenda</h2><div class="ruling"><b>${inOrder('main','agchg')?'Out of order: '+esc(inOrder('main','agchg')):'In order when nothing is on the floor.'}</b><ul><li>Needs a seconder</li><li>Debatable</li><li>Vote: 2/3rds of votes cast (or unanimous consent), because the agenda has already been adopted</li></ul></div>${agEditor()}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="agmotion" data-k="post" ${ch.length&&!inOrder('main','agchg')?'':'disabled'}>Bring this change to the floor →</button><button type="button" data-act="close">Cancel</button></div>`;}
+// A person's position, looked up by name.
+function posOf(n){const p=S.roster.find(x=>x.name.toLowerCase()===String(n).toLowerCase())||M().extra.find(x=>x.name.toLowerCase()===String(n).toLowerCase());return p?p.pos:'';}
+function qHTML(qs,path){return (qs||[]).map((q,j)=>`<div class="qrow"><span><b>Q</b> ${q.from?'('+esc(q.from)+') ':''}${esc(q.q)}</span><input data-qans="${path}:${j}" value="${esc(q.a||'')}" placeholder="Answer (who answered, what they said)" aria-label="Answer"><button type="button" class="sm" data-act="qdel" data-p="${path}" data-j="${j}" aria-label="Remove question">×</button></div>`).join('');}
+// Speakers: who's speaking now (with notes and questions), who's next, and who has spoken.
+function spk(it){
+ if(!it.talks)it.talks=[];
+ const rep=it.type==='report',c=it.cur,m=M();
+ const execs=S.roster.filter(p=>p.kind==='exec'&&isIn(p.id)).map(p=>p.name).filter(n=>!it.spk.includes(n)&&!(c&&c.name===n)&&!it.talks.some(t=>t.name===n));
+ return `<div class="blk"><div class="row" style="justify-content:space-between"><h3>${rep?'Reports':'Speakers'}</h3>${rep&&execs.length?`<button type="button" class="sm" data-act="addexecs">Add all Executives present (${execs.length})</button>`:''}</div>
+ ${c?`<div class="spnow"><div class="row" style="justify-content:space-between"><div><div class="kind">${rep?'Reporting now':'Speaking now'}</div><b style="font-size:19px">${esc(c.name)}</b>${posOf(c.name)?` <span class="hint">${esc(posOf(c.name))}</span>`:''}</div><span class="timer" id="spktimer">0:00</span></div>
+  <textarea data-spknotes="1" rows="3" placeholder="What ${esc(c.name.split(' ')[0])} ${rep?'reported':'said'} (for the minutes)" aria-label="Notes for ${esc(c.name)}">${esc(c.notes||'')}</textarea>
+  ${c.qs&&c.qs.length?`<div style="margin-top:8px">${qHTML(c.qs,'cur')}</div>`:''}
+  <div class="three" style="margin-top:8px"><input id="q-from" list="dl-v" placeholder="Question from" aria-label="Question from"><input id="q-text" placeholder="Question" aria-label="Question" style="grid-column:span 2"></div>
+  <div class="row" style="margin-top:8px"><button type="button" class="sm" data-act="qadd">Add question</button><span style="flex:1"></span><button type="button" class="pri" data-act="spknext">${it.spk.length?'Finished. Next: '+esc(it.spk[0]):'Finished'}</button></div></div>`:''}
+ <div class="row" style="margin-top:10px"><input id="spk-in" list="dl-v" placeholder="${rep?'Who is reporting?':'Add to speakers list'}" aria-label="Speaker name"><button type="button" class="sm" data-act="spkadd">${c||it.spk.length?'Add to list':'Start'}</button></div>
+ ${it.spk.length?`<div class="spk">${it.spk.map((n,i)=>`<span class="chip" style="display:inline-flex;gap:4px;align-items:center">${i===0&&!c?'':i+1+'. '}${esc(n)}<button type="button" class="sm" style="min-height:24px;padding:0 6px;border:0" data-act="spkdel" data-i="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}${!c?`<button type="button" class="sm pri" data-act="spknext">Start: ${esc(it.spk[0])}</button>`:''}</div>`:''}
+ ${it.talks.length?`<details ${c?'':'open'} style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">${rep?'Reports given':'Already spoke'} (${it.talks.length})</summary>${it.talks.map((t,i)=>`<div class="talk"><div class="row" style="justify-content:space-between"><span><b>${esc(t.name)}</b> <span class="hint">${esc(t.at)}${t.dur?' · '+mmss(t.dur):''}${t.cam?' · in camera':''}</span></span><button type="button" class="sm" data-act="talkdel" data-i="${i}" aria-label="Remove ${esc(t.name)}">Remove</button></div><textarea data-talknotes="${i}" rows="2" placeholder="Notes" aria-label="Notes for ${esc(t.name)}">${esc(t.notes||'')}</textarea>${qHTML(t.qs,'t'+i)}</div>`).join('')}</details>`:''}
+ </div>`;
+}
+function chairOpts(){const m=M();const all=S.roster.concat(m.extra.filter(x=>x.kind!=='guest'));return `<option value="">Choose…</option>`+all.map(p=>`<option value="${esc(p.id)}" ${m.chair===p.id?'selected':''}>${esc(p.name)} · ${esc(p.pos)}</option>`).join('');}
+// Attendance: phone check-ins to confirm, the Directors list, and anyone else present.
+function attHTML(){
+ const m=M();
+ if(!bod())return `<div class="chkslot">${chkHTML()}</div>${gmApp()?`<p><b>${gmApp()}</b> confirmed on the app.</p>`:''}<label class="fld" style="max-width:260px">${gmApp()?'Others in the room, not on the app':'Members present (headcount)'}<div class="step"><button type="button" data-act="hc" data-d="-1">−</button><input id="hc" type="number" min="0" value="${+m.headcount||0}"><button type="button" data-act="hc" data-d="1">+</button></div></label>`;
+ const sts=[['present','Present'],['regrets','Regrets'],['absent','Absent'],['proxy','Proxy']];
+ const row=p=>{const a=A(p.id);return `<tr><td><span class="nm">${esc(p.name)}${a.st==='proxy'&&a.proxy?' → '+esc(a.proxy):''}</span><span class="ps">${esc(p.pos)}${p.kind==='exec'?' · Executive':''}${a.arr?' · arrived '+esc(a.arr):''}${a.left?' · left '+esc(a.left):''}</span></td><td><div class="seg">${sts.filter(([k])=>k!=='proxy'||p.kind!=='exec').map(([k,l])=>`<button type="button" data-act="att" data-id="${p.id}" data-st="${k}" class="${a.st===k?'on '+(k==='present'||k==='proxy'?'':'r'):''}" aria-pressed="${a.st===k}">${l}</button>`).join('')}${m.started&&isIn(p.id)?`<button type="button" data-act="left" data-id="${p.id}">Left</button>`:''}${a.left?`<button type="button" data-act="back" data-id="${p.id}">Returned</button>`:''}</div>${a.st==='proxy'?`<input data-proxy="${p.id}" value="${esc(a.proxy||'')}" placeholder="Proxy's name (same department, §BL 9.3)" style="margin-top:6px;width:100%">`:''}</td></tr>`;};
+ const kinds={guest:'Guest',nonvoting:'Non-voting',pending:'Pending ratification'};
+ return `<div class="chkslot">${chkHTML()}</div><div class="scroll"><table class="att"><tbody>${S.roster.map(row).join('')}</tbody></table></div><h3 style="margin:14px 0 6px">Also here</h3>${m.extra.length?`<table class="att"><tbody>${m.extra.map(x=>`<tr><td><span class="nm">${esc(x.name)}</span><span class="ps">${esc(x.pos||'')} · ${kinds[x.kind]}${x.arr?' · arrived '+esc(x.arr):''}${x.left?' · left '+esc(x.left):''}</span></td><td><div class="seg">${m.started&&!x.left?`<button type="button" data-act="xleft" data-id="${x.id}">Left</button>`:''}<button type="button" data-act="xdel" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">Remove</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="hint">Nobody else yet.</p>'}<button type="button" data-act="addperson" style="margin-top:8px">Add someone (guest, non-voting, pending ratification)</button>`;
+}
+// A motion card on the floor. The top one shows what to do next.
+function card(mo,isTop){
+ const b=B[mo.k],cls=mo.k==='main'?'Main motion':b.c==='priv'?'Privileged':b.c==='sub'?'Subsidiary':b.c==='inc'?'Incidental':'Bring back';
+ const r=rule(mo);
+ if(!isTop)return `<div class="card under"><div class="kind">${cls} · ${esc(tname(mo))}${mo.closed?' · debate closed':''}</div><div class="mtext">${esc(mo.text||tname(mo))}</div></div>`;
+ const chips=[`<span class="chip ${r.thr!=='maj'||r.base!=='cast'?'g':''}">${esc(ruleLabel(mo))}</span>`,`<span class="chip">${debatable(mo)?'Debatable':'Not debatable'}</span>`];
+ if(mo.closed)chips.push('<span class="chip m">Debate closed</span>');if(mo.limit)chips.push(`<span class="chip">Limit: ${esc(mo.limit)}</span>`);if(mo.divided)chips.push('<span class="chip">Divided part</span>');
+ const who=[mo.mover&&'Moved by '+mo.mover,mo.seconder&&'seconded by '+mo.seconder].filter(Boolean).join(', ');
+ const tsel=mo.k==='main'&&['second','debate'].includes(mo.stage)&&!mo.itemMain?`<label class="hint" style="display:block;margin:6px 0 0">Kind of motion <select data-cardtid="1" style="min-height:34px;font-size:14px;max-width:100%">${S.types.map(ty=>`<option value="${ty.id}" ${ty.id===mo.tid?'selected':''}>${esc(ty.name)}</option>`).join('')}</select></label>`:'';
+ return `<div class="card top ${M().stack.length===1?'lone':''}"><div class="kind"><b>${cls}</b> · ${esc(tname(mo))} ${chips.join('')}</div>${tsel}<div class="mtext">${esc(mo.text||tname(mo))}</div><div class="who">${esc(who)}</div><div class="next">${stage(mo)}</div></div>`;
+}
+const q=mo=>mo.text?'that '+esc(mo.text.replace(/^that\s+/i,'').replace(/[.\s]+$/,'')):esc(tname(mo).toLowerCase());
+// The chair's line and the buttons for each step of a motion.
+function stage(mo){
+ switch(mo.stage){
+ case 'second':if(mo.k==='appeal')return `<p class="script">“${esc(mo.mover||'A member')} appeals the ruling of the chair. Is there a seconder?”</p><div class="row"><input id="secName" list="dl-v" placeholder="Seconder's name" aria-label="Seconder's name"><button class="pri" data-act="seconded">Seconded</button><button data-act="nosecond">No seconder</button></div>`;
+  return `<p class="script">“${mo.mover?'It has been moved':'Is there a mover for the motion'} ${q(mo)}${mo.mover?'':'?”'}${mo.mover?'. Is there a seconder?”':' Then: “Is there a seconder?”'}</p><div class="row">${mo.mover?'':'<input id="movName" list="dl-v" placeholder="Mover\'s name" aria-label="Mover\'s name">'}<input id="secName" list="dl-v" placeholder="Seconder's name" aria-label="Seconder's name"><button class="pri" data-act="seconded">Seconded</button><button data-act="nosecond">No seconder</button></div>`;
+ case 'debate':return mo.k==='appeal'?`<p class="script">“The chair's ruling has been appealed: <i>${esc(mo.text||'the last ruling')}</i>. The question is: shall the decision of the chair be upheld? Is there any debate?”</p><p class="hint">Each member may speak once. The chair may explain the ruling first and answer at the end.</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`:`<p class="script">“It has been moved and seconded ${q(mo)}. Is there any debate?”</p><p class="hint">The mover may speak first; alternate for and against where you can.${mo.k==='amend'?' Debate only the amendment.':''}${mo.k==='postpone'?' Debate only the timing.':''}</p><button class="pri" data-act="tovote">Debate is over: put the question</button>`;
+ case 'ruling':
+  if(mo.k==='point')return `<p class="script">“State your point.” … then “The point is well taken” or “not well taken”.</p><div class="row"><button class="pri" data-act="rule" data-x="well taken">Well taken</button><button data-act="rule" data-x="not well taken">Not well taken</button></div><p class="hint">After the ruling, any member can appeal it from the menu.</p>`;
+  if(mo.k==='privilege')return `<p class="script">“State your question of privilege.”</p><div class="row"><button class="pri" data-act="rule" data-x="granted">Granted</button><button data-act="rule" data-x="not granted">Not granted</button></div>`;
+  return `<p class="script">“The orders of the day have been called for. We'll return to the agenda.”</p><div class="row"><button class="pri" data-act="rule" data-x="agenda resumed">Return to the agenda</button><button data-act="ordersvote">Members want to continue (2/3rds)</button></div>`;
+ case 'answer':return `<p class="script">“Please state your ${mo.k==='inquiry'?'inquiry':'question'}.” The chair answers, or asks the right person to.</p><button class="pri" data-act="answered">Answered</button>`;
+ case 'consent':return `<p class="script">“The mover asks to withdraw the motion. Is there any objection?”</p><div class="row"><button class="pri" data-act="uc">No objection: withdrawn</button><button data-act="tovote">Someone objects: vote</button></div>`;
+ case 'vote':return `<p class="hint" style="margin:0"><b>Vote is open below.</b> ${esc(ruleLabel(mo))}.</p>`;
+ }
+ return '';
+}
+const ctr=(f,l,v)=>`<label class="ctr"><span>${l}</span><div class="step"><button type="button" data-act="vstep" data-f="${f}" data-d="-1" aria-label="${l} minus one">−</button><input id="v-${f}" type="number" min="0" inputmode="numeric" value="${+v||0}"><button type="button" data-act="vstep" data-f="${f}" data-d="1" aria-label="${l} plus one">+</button></div></label>`;
+// Vote counting. In person or online: three counts. Hybrid: online first, then in the room.
+const vGroups=()=>M().format==='hybrid'?['online','room']:M().format==='online'?['online']:['room'];
+function vpEnsure(mo){if(!mo.vp)mo.vp={online:{a:0,n:0,ab:0},room:{a:0,n:0,ab:0}};if(mo.vstep==null)mo.vstep=0;}
+function vpSum(mo){vpEnsure(mo);const g=vGroups();['a','n','ab'].forEach(f=>mo.v[f]=g.reduce((s,x)=>s+(+mo.vp[x][f]||0),0));}
+function vpReset(mo){mo.vp=null;mo.vstep=0;mo.v={a:0,n:0,ab:0,cv:''};vpEnsure(mo);}
+function vPrompts(mo){
+ const g=vGroups(),one=g.length===1,ap=mo.k==='appeal',ob=mo.k==='objection';
+ const yes=ap?'vote to uphold the chair':ob?'vote to sustain the objection':'are in favour',no=ap?'vote to overrule the chair':ob?'vote against the objection':'are opposed';
+ const lab={a:ap?'Uphold the chair':ob?'Sustain objection':'In favour',n:ap?'Overrule the chair':ob?'Reject objection':'Opposed',ab:'Abstaining'};
+ const where={online:'online',room:'in the room'};
+ return g.flatMap(x=>['a','n','ab'].map(f=>({g:x,f,label:(one?'':(x==='online'?'Online':'In the room')+' · ')+lab[f],
+  script:one?(f==='a'?'All those who '+yes+'?':f==='n'?'Those who '+no+'?':'Those abstaining?'):('Those '+where[x]+' who '+(f==='a'?yes:f==='n'?no:'are abstaining')+'?')})));
+}
+function vpHTML(mo){vpEnsure(mo);const P=vPrompts(mo);if(mo.vstep>=P.length)mo.vstep=P.length-1;
+ return `<div class="vps">${P.map((p,i)=>`<div class="vpr ${i===mo.vstep?'cur':''} ${i<mo.vstep?'done':''}" data-act="vpgo" data-i="${i}"><span class="vpl">${esc(p.label)}<small>“${esc(p.script)}”</small></span><div class="step"><button type="button" data-act="vpstep" data-g="${p.g}" data-f="${p.f}" data-d="-1" aria-label="${esc(p.label)} minus one">−</button><input id="vp-${p.g}-${p.f}" type="number" min="0" inputmode="numeric" value="${+mo.vp[p.g][p.f]||0}" aria-label="${esc(p.label)}"><button type="button" data-act="vpstep" data-g="${p.g}" data-f="${p.f}" data-d="1" aria-label="${esc(p.label)} plus one">+</button></div></div>`).join('')}</div><div class="row" style="margin-bottom:10px"><button type="button" class="gold" data-act="vpnext" ${mo.vstep>=P.length-1?'disabled':''}>Next prompt →</button><span class="hint" style="margin:0">The chair's screen shows the highlighted prompt.</span></div>`;}
+// The vote panel: the question, the counts, and the result so far.
+function votePanel(mo){
+ const r=rule(mo),big=r.thr!=='maj'||r.base!=='cast';
+ const qt=mo.k==='appeal'?'“The question is: shall the decision of the chair be upheld? Those who vote yes uphold the chair; those who vote no overrule it.”':mo.k==='objection'?'“Shall the objection be sustained?”':`“The question is on the motion ${q(mo)}.${big?' This needs '+esc(thrText(r.thr,r.base,mo).toLowerCase())+'.':''} All those in favour? Opposed? Abstaining?”`;
+ const showEx=r.base==='present'||(mo.k==='main'&&tp(mo).excuse);
+ const exc=(mo.excused||[]);
+ const exB=showEx?`<div class="row" style="margin-bottom:10px"><span class="hint" style="margin:0">Left the room for this vote (§19.4):</span>${exc.map(id=>`<button type="button" class="sm" data-act="unexcuse" data-id="${id}">${esc(nameOf(id))} ×</button>`).join('')}<select id="excsel" aria-label="Excuse a member"><option value="">Excuse someone…</option>${voters().filter(v=>!exc.includes(v.p.id)).map(v=>`<option value="${v.p.id}">${esc(v.p.name)}</option>`).join('')}</select></div>`:'';
+ const agw=(mo.agAdopt||mo.agApply||(mo.k==='amend'&&mo.agApply))?(()=>{const ch=agDiff();if(!ch.length)return '';return mo.agApply?`<p class="hint"><b>If carried, these changes take effect:</b> ${esc(ch.join('; '))}.</p>`:`<div class="banner"><span>There are proposed changes that were never moved as an amendment. This vote is on the agenda as circulated.</span><button data-act="backdebate">Back to debate</button></div>`})():'';
+ return `${agw}<p class="script">${qt}</p>${big?'<p class="hint">Use a show of hands or a count, not a voice vote.</p>':''}${exB}${vpHTML(mo)}${chairVoting()?`<label class="fld" style="max-width:340px">Chair's vote (only when it changes the result)<select id="v-cv"><option value="">None</option><option value="aye" ${mo.v.cv==='aye'?'selected':''}>In favour</option><option value="nay" ${mo.v.cv==='nay'?'selected':''}>Opposed</option></select></label>`:''}<div class="vres" id="vres"></div><div class="row"><button class="pri" data-act="record">Record the result</button><button data-act="uc">Unanimous consent</button><button data-act="division">Division: recount</button>${debatable(mo)&&mo.k!=='objection'?`<button data-act="backdebate" ${mo.closed?'disabled':''}>Back to debate</button>`:''}</div>${debatable(mo)&&mo.closed?'<p class="hint">Debate was closed by a 2/3rds vote (previous question), so it can\'t be reopened. Undo at the top if that vote was recorded by mistake.</p>':debatable(mo)?'<p class="hint">Put the question too soon? Go back to debate, as long as voting hasn\'t started.</p>':''}`;
+}
+// Updates the result as counts are entered.
+function renderRes(){
+ const mo=top(),el=$('#vres');if(!mo||!el)return;
+ const p=pass(mo),total=p.a+p.n+p.ab;
+ const pct=p.X?Math.min(100,p.a/p.X*100):0,mark=p.X?Math.min(100,p.need/p.X*100):0;
+ let w='';
+ if(bod()&&total>vp())w=`More votes (${total}) than voting members present (${vp()}). Recount, or update attendance.`;
+ else if(p.tie&&p.a>0&&p.thr==='maj'&&p.base==='cast')w=chairVoting()&&!mo.v.cv?'Tie. A tie fails, but the chair may vote to break it.':'A tie fails.';
+ if(p.base==='present')w+=(w?' ':'')+`Abstaining counts the same as opposed here: it's ${thrText(p.thr,p.base).toLowerCase()} (${p.X}).`;
+ const needT=p.thr==='appeal'?`The chair is upheld unless more vote to overrule than to uphold (a tie upholds the chair)`:p.base==='cast'?`Needs ${p.need} in favour against ${p.n} opposed`:`Needs ${p.need} in favour out of ${p.X} ${BASE[p.base]}`;
+ el.innerHTML=total||mo.v.cv?`<div class="verdict ${p.ok?'y':'n'}">${verdictWords(mo,p.ok)}</div><div style="margin-top:6px">${esc(needT)}. ${mo.k==='appeal'?`${p.a} uphold, ${p.n} overrule`:`${p.a} for, ${p.n} against`}, ${p.ab} abstaining.</div><div class="bar" aria-hidden="true"><i style="width:${pct}%"></i>${p.X?`<b style="left:calc(${mark}% - 1px)"></b>`:''}</div>${w?`<div class="warn">${esc(w)}</div>`:''}`:`<div><b>${esc(ruleLabel(mo))}.</b> ${p.base==='present'?`That's ${p.need} of ${p.X} present. `:''}Enter the counts as hands go up.</div>`;
+}
+
+// ---------- setup ----------
+// Prepare: the four set-up steps (meeting details, Directors, agenda, review).
+function renderSetup(){
+ const m=M(),st=m.step||1,live=m.started&&!m.adjourned;
+ const tOpts=sel=>S.types.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.name)} · ${esc(thrText(t.thr,t.base))}</option>`).join('');
+ const steps=['Meeting details','Directors','Agenda','Review & open'];
+ const strip=`<div class="steps" role="tablist">${steps.map((s,i)=>`<button role="tab" aria-selected="${st===i+1}" class="${st===i+1?'on':''} ${st>i+1?'past':''}" data-act="step" data-s="${i+1}"><span>Step ${i+1}</span>${s}</button>`).join('')}</div>`;
+ const nav=`<div class="navrow">${st>1?`<button data-act="step" data-s="${st-1}">Back</button>`:'<span></span>'}${st<4?`<button class="pri" data-act="step" data-s="${st+1}">Next: ${steps[st]}</button>`:''}</div>`;
+ let body='';
+ if(st===1){
+  const all=S.roster.concat(m.extra.filter(x=>x.kind==='nonvoting'));
+  body=`<h2>Meeting details</h2><p class="hint">The basics, set before anyone arrives.</p>
+  <div class="two" style="margin-top:14px"><label class="fld">What meeting<select id="s-body"><option value="bod" ${bod()?'selected':''}>Board of Directors</option><option value="gm" ${bod()?'':'selected'}>General Meeting (headcount)</option></select></label><label class="fld">Format<select id="s-format"><option value="inperson" ${m.format==='inperson'?'selected':''}>In person</option><option value="hybrid" ${m.format==='hybrid'?'selected':''}>Hybrid (in the room and online)</option><option value="online" ${m.format==='online'?'selected':''}>Online only</option></select></label><label class="fld">Title<input id="s-title" value="${esc(m.title)}"></label>
+  <label class="fld">Date<input id="s-date" type="date" value="${esc(m.date)}"></label><label class="fld">Location<input id="s-loc" value="${esc(m.loc)}" placeholder="Room, or video link"></label>
+  <label class="fld">Starts at<input id="s-start" type="time" value="${esc(m.start||'')}"></label><label class="fld">Must end by<input id="s-end" type="time" value="${esc(m.end)}"></label><label class="fld">Summer quorum<select id="s-sum"><option value="" ${!m.summerOv?'selected':''}>Decide by date: ${summer()&&!m.summerOv?'on':'off'} for this date</option><option value="on" ${m.summerOv==='on'?'selected':''}>On (Executive decision, §9.5.1)</option><option value="off" ${m.summerOv==='off'?'selected':''}>Off</option></select></label>
+  <label class="fld">Chair<select id="m-chair"><option value="">Choose…</option>${all.map(p=>`<option value="${esc(p.id)}" ${m.chair===p.id?'selected':''}>${esc(p.name)} · ${esc(p.pos)}</option>`).join('')}</select></label><label class="fld">Recording secretary<input id="m-sec" value="${esc(m.sec)}" placeholder="Name"></label></div>
+  <div class="row"><input id="s-chairnew" placeholder="Chair isn't listed? Type their name" style="max-width:340px"><button type="button" data-act="addchair">Add as chair</button></div>
+  <p class="hint" style="margin-top:12px">${bod()?'Board meetings end by 8:00 p.m. unless 2/3rds vote to extend (§8.4.1). Summer quorum (May to August) is half the usual and blocks By-Law changes (§9.5).':'General Meetings need 30 members for quorum (§9.1).'}</p>`;
+ }
+ if(st===2){
+  const kinds={guest:'Guest',nonvoting:'Non-voting',pending:'Pending ratification'};
+  body=`<h2>Directors</h2><p class="hint">Check the list of ratified Directors. Only they count for quorum and votes (§4.1.1). Tick anyone who has already sent regrets. Everyone else gets checked in at the call to order.</p>
+  ${quoBox()}
+  <div class="scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Type</th><th>Sent regrets</th><th></th></tr></thead><tbody>${S.roster.map((p,i)=>`<tr><td><input data-ro="${i}" data-f="name" value="${esc(p.name)}" aria-label="Name"></td><td><input data-ro="${i}" data-f="pos" value="${esc(p.pos)}" aria-label="Position"></td><td><select data-ro="${i}" data-f="kind" aria-label="Type"><option value="exec" ${p.kind==='exec'?'selected':''}>Executive</option><option value="elected" ${p.kind!=='exec'?'selected':''}>Elected</option></select></td><td style="text-align:center"><input type="checkbox" data-reg="${p.id}" ${A(p.id).st==='regrets'?'checked':''} aria-label="${esc(p.name)} sent regrets" style="width:22px;min-height:22px"></td><td><button type="button" class="sm" data-act="rodel" data-i="${i}" aria-label="Remove ${esc(p.name)}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="row" style="margin-top:8px"><button type="button" data-act="roadd">Add a Director</button><button type="button" data-act="roimport">Paste a whole list</button><button type="button" data-act="roexport">Copy list</button></div>
+  <p class="hint">The list is saved and comes back for every meeting. Remove people whose terms have ended.</p>
+  <h3 style="margin-top:20px">Also expected</h3><p class="hint">Non-voting people (Adjunct Directors, the GM, staff), guests, and anyone being ratified at this meeting.</p>
+  ${m.extra.length?`<table class="att"><tbody>${m.extra.map(x=>`<tr><td><span class="nm">${esc(x.name)}</span><span class="ps">${esc(x.pos||'')} · ${kinds[x.kind]}</span></td><td><button type="button" class="sm" data-act="xdel" data-id="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table>`:''}
+  <button type="button" data-act="addperson" style="margin-top:8px">Add someone</button>`;
+ }
+ if(st===3){
+  body=`<div class="row" style="justify-content:space-between"><h2>Agenda</h2>${m.agenda.length?'<button type="button" data-act="agpdf">Download agenda (PDF)</button>':''}</div><p class="hint">Paste the circulated agenda, then check each item. For motions, check the wording, the mover, and the vote it needs. Attach supporting documents to items; they become appendices. When it's ready, download the PDF to circulate.</p>
+  <details ${m.agenda.length?'':'open'} class="prep" style="margin:12px 0"><summary style="cursor:pointer;font-weight:600">Paste an agenda</summary><p class="hint">One item per line; numbering is removed. A line starting with “That…”, “BIRT” or “Be it resolved” becomes the wording of the motion above it.</p><textarea id="s-paste" rows="8" placeholder="1. Call to Order&#10;2. Land Acknowledgement&#10;3. Approval of the Agenda&#10;4. Approval of the Minutes&#10;5. Executive Reports&#10;6. Winter Social Funding&#10;BIRT the GSU allocate $500…&#10;7. Other Business&#10;8. Adjournment"></textarea><div class="row" style="margin-top:8px"><button type="button" class="pri" data-act="parse">Use this agenda</button><button type="button" data-act="stdagenda">Start from a standard agenda</button></div></details>
+  ${m.agenda.map((it,i)=>{const ty=S.types.find(x=>x.id===it.tid)||S.types[0];return `<div class="ag"><div class="row"><span class="hint" style="margin:0;min-width:1.6em">${i+1}.</span><input data-ag="${i}" data-f="t" value="${esc(it.t)}" aria-label="Item title"><select data-ag="${i}" data-f="type" aria-label="Item type" style="flex:0 1 190px">${Object.entries(ITYPES).map(([k,v])=>`<option value="${k}" ${it.type===k?'selected':''}>${v}</option>`).join('')}</select><label class="row" style="gap:4px;font-size:14px;flex:none;flex-wrap:nowrap;white-space:nowrap"><input data-ag="${i}" data-f="mins" type="number" min="0" value="${esc(it.mins)}" aria-label="Minutes allotted" style="width:70px">min</label><button type="button" class="sm" data-act="agmv" data-i="${i}" data-d="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" class="sm" data-act="agmv" data-i="${i}" data-d="1" aria-label="Move down" ${i<m.agenda.length-1?'':'disabled'}>↓</button><button type="button" class="sm" data-act="agdel" data-i="${i}" aria-label="Delete item">×</button></div>
+  <div class="row" style="margin-top:6px"><label class="filebtn">Attach documents<input type="file" multiple data-docs="${it.id}" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.xls,.pptx,.txt,application/pdf,image/png,image/jpeg"></label></div>${docsHTML(it,true)}
+  ${it.type==='land'?`<textarea id="s-land" rows="3" style="margin-top:8px" aria-label="Land acknowledgement wording">${esc(S.land)}</textarea>`:''}
+  ${it.type==='motion'?`<div style="margin-top:8px"><textarea data-ag="${i}" data-f="text" rows="2" placeholder="That the GSU…" aria-label="Motion wording">${esc(it.text)}</textarea><div class="three" style="margin-top:6px"><select data-ag="${i}" data-f="tid" aria-label="Kind of motion">${tOpts(it.tid)}</select><input data-ag="${i}" data-f="mover" value="${esc(it.mover)}" placeholder="Mover" list="dl-all" aria-label="Mover"><input data-ag="${i}" data-f="seconder" value="${esc(it.seconder)}" placeholder="Seconder (if known)" list="dl-all" aria-label="Seconder"></div><div class="kind" style="margin-top:6px"><span class="chip ${ty.thr!=='maj'||ty.base!=='cast'?'g':''}">Needs ${esc(thrText(ty.thr,ty.base).toLowerCase())}</span>${ty.ref&&ty.ref!=='RONR'?`<span class="chip">§${esc(ty.ref)}</span>`:''}${ty.notice?`<span class="chip g">${esc(ty.notice)}</span>`:''}</div>${ty.ratify?`<div class="three" style="margin-top:6px"><input data-ag="${i}" data-f="pname" value="${esc(it.pname||'')}" placeholder="Person being ratified"><input data-ag="${i}" data-f="ppos" value="${esc(it.ppos||'')}" placeholder="Their position"><select data-ag="${i}" data-f="pkind"><option value="elected" ${it.pkind!=='exec'?'selected':''}>Elected Director</option><option value="exec" ${it.pkind==='exec'?'selected':''}>Executive Director</option></select></div>`:''}<label class="row" style="font-size:14px;margin-top:6px"><input type="checkbox" data-ag="${i}" data-f="late" ${it.late?'checked':''} style="min-height:20px;width:20px"> Document not sent out 5 days ahead (needs special leave, §8.4.4)</label></div>`:''}</div>`}).join('')}
+  <button type="button" data-act="agadd">Add an item</button>`;
+ }
+ if(st===4){
+  const issues=[],ok=[];
+  const mot=m.agenda.filter(x=>x.type==='motion');
+  ok.push(`${esc(m.title)}, ${esc(new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'}))}${m.end?', must end by '+esc(fmtT(m.end)):'.'}`.replace(/([^.])$/,'$1.'));
+  if(bod())ok.push(`${R()} ratified Directors. Quorum is ${qNeed()}${summer()?' (summer, Executives not counted)':''}, with at least 6 present.`);
+  const reg=S.roster.filter(p=>A(p.id).st==='regrets');if(reg.length)ok.push(`Regrets received: ${reg.map(p=>esc(p.name)).join(', ')}.`);
+  ok.push(`${m.agenda.length} agenda items, ${mot.length} prepared motion${mot.length===1?'':'s'}.`);
+  const carried=[...(m.tabled||[]).map(x=>'on the table: '+x.text),...(m.postponed||[]).map(x=>'postponed: '+x.text+(x.when?' ('+x.when+')':'')),...(m.referred||[]).map(x=>'with a committee: '+x.text)];if(carried.length)ok.push('Carried over from before: '+carried.map(esc).join('; ')+'. They can be taken up during the meeting from the agenda panel.');
+  if(!m.chair)issues.push('No chair chosen (step 1).');
+  {const d=Math.round((new Date(m.date+'T12:00')-new Date(iso(new Date())+'T12:00'))/86400000);if(!m.started&&d>=0&&d<5)issues.push(`The meeting is ${d===0?'today':d===1?'tomorrow':'in '+d+' days'}: the agenda and documents should be circulated at least 5 days ahead (§8.4.4).`);}
+  if(!m.agenda.length)issues.push('There is no agenda yet (step 3).');
+  if(m.agenda.length&&m.agenda[0].type!=='order')issues.push('The agenda doesn\'t start with a call to order (step 3).');
+  if(m.agenda.length&&!m.agenda.some(x=>x.type==='adjourn'))issues.push('The agenda has no adjournment item (step 3).');
+  if(bod()&&R()<6)issues.push('Fewer than 6 ratified Directors: no Board meeting can reach quorum (§9.5.4).');
+  mot.forEach(x=>{const ty=S.types.find(t=>t.id===x.tid)||S.types[0];
+   if(!x.text)issues.push(`“${esc(x.t)}” has no motion wording.`);
+   if(x.late)issues.push(`“${esc(x.t)}” was sent out late: the Board must grant special leave first (§8.4.4). The app will prompt for it.`);
+   if(ty.noLesser&&summer())issues.push(`“${esc(x.t)}” changes a By-Law, which isn't allowed under the summer quorum (§9.5.2).`);
+   if(ty.notice)issues.push(`“${esc(x.t)}”: check notice was given (${esc(ty.notice)}).`);
+  });
+  const big=mot.map(x=>({x,ty:S.types.find(t=>t.id===x.tid)||S.types[0]})).filter(o=>o.ty.thr!=='maj'||o.ty.base!=='cast');
+  body=`<h2>Review &amp; open</h2><div class="prep" style="margin:14px 0"><ul style="margin:0;padding-left:20px">${ok.map(s=>`<li>${s}</li>`).join('')}</ul></div>
+  ${big.length?`<h3>Motions needing more than a simple majority</h3><ul>${big.map(o=>`<li><b>${esc(o.x.t)}</b>: ${esc(thrText(o.ty.thr,o.ty.base).toLowerCase())}${o.ty.ref&&o.ty.ref!=='RONR'?' (§'+esc(o.ty.ref)+')':''}</li>`).join('')}</ul>`:''}
+  ${issues.length?`<h3>Check before you start</h3><ul class="warnlist">${issues.map(s=>`<li>${s}</li>`).join('')}</ul>`:'<p><b>Everything checks out.</b></p>'}
+  <div class="row" style="margin-top:18px">${m.agenda.length?'<button type="button" data-act="agpdf">Download agenda (PDF)</button>':''}<button class="pri" data-act="openmeeting" style="font-size:18px;padding:12px 22px">${live?'Back to the meeting':'Open the meeting'} →</button><span class="hint">${live?'':'You\'ll take attendance and call to order on the next screen.'}</span></div>`;
+ }
+ $('#v-setup').innerHTML=`<div class="setwrap">${m.started?`<div class="banner"><span>${live?'This meeting is in progress. Changes here apply right away.':'This meeting is over. Copy its minutes, then prepare the next one.'}</span><button data-act="newmeeting">Prepare a new meeting</button></div>`:''}${strip}<div class="panel">${body}${nav}</div></div><datalist id="dl-all">${S.roster.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`;
+}
+// Attached documents are kept in this browser's own storage (IndexedDB), never online.
+const MEMF=new Map();let idbP=null;
+function idb(){if(idbP)return idbP;idbP=new Promise((res,rej)=>{try{const r=indexedDB.open('gsu-docs',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e)}});idbP.catch(()=>{idbP=null});return idbP;}
+function idbDo(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const t=d.transaction('f',mode),st=t.objectStore('f'),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);}));}
+async function putFile(k,blob){try{await idbDo('readwrite',st=>st.put(blob,k));return true}catch(e){MEMF.set(k,blob);return false}}
+async function getFile(k){try{const v=await idbDo('readonly',st=>st.get(k));if(v)return v}catch(e){}return MEMF.get(k)||null;}
+async function gcDocs(){try{const keep=new Set();M().agenda.forEach(it=>(it.docs||[]).forEach(d=>keep.add(d.id)));const keys=await idbDo('readonly',st=>st.getAllKeys());for(const k of keys||[])if(!keep.has(k))await idbDo('readwrite',st=>st.delete(k));}catch(e){}}
+// Appendix letters: A, B ... Z, AA, AB ...
+const apxLetter=n=>{let s='';n++;while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26);}return s;};
+function apxList(){const out=[];M().agenda.forEach((it,i)=>(it.docs||[]).forEach(d=>out.push({d,i,it,L:apxLetter(out.length)})));return out;}
+function apxOf(id){const a=apxList().find(x=>x.d.id===id);return a?a.L:'';}
+const fsize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const docKind=d=>/pdf/i.test(d.type)||/\.pdf$/i.test(d.name)?'pdf':/png/i.test(d.type)||/\.png$/i.test(d.name)?'png':/jpe?g/i.test(d.type)||/\.jpe?g$/i.test(d.name)?'jpg':'other';
+function docsHTML(it,editable){const ds=it.docs||[];if(!ds.length)return '';return `<div class="docs">${ds.map((d,j)=>`<span class="doc-chip"><b>Appendix ${apxOf(d.id)}</b> ${esc(d.name)} <span class="hint" style="margin:0">${fsize(d.size)}${docKind(d)==='other'?' · not merged into the PDF':''}</span><button type="button" class="sm" data-act="docview" data-id="${d.id}">View</button>${editable?`<button type="button" class="sm" data-act="docdel" data-item="${it.id}" data-j="${j}" aria-label="Remove ${esc(d.name)}">×</button>`:''}</span>`).join('')}</div>`;}
+// Stores newly attached documents.
+async function handleUpload(el){
+ const it=M().agenda.find(x=>x.id===el.dataset.docs);if(!it)return;const files=[...el.files];el.value='';if(!files.length)return;
+ let mem=false;const added=[];
+ for(const f of files){const id=nid();const ok=await putFile(id,f);if(!ok)mem=true;added.push({id,name:f.name,type:f.type,size:f.size});}
+ act(()=>{it.docs=(it.docs||[]).concat(added)});
+ toast(mem?'Attached, but this browser can\'t keep files after a refresh. Make the PDF before closing.':files.length+' document'+(files.length>1?'s':'')+' attached');
+}
+async function viewDoc(id){
+ const d=M().agenda.flatMap(x=>x.docs||[]).find(x=>x.id===id);const blob=await getFile(id);
+ if(!d||!blob)return toast('That file isn\'t stored in this browser anymore. Attach it again.');
+ if(docKind(d)==='png'||docKind(d)==='jpg'){const u=URL.createObjectURL(blob);openSheet(`<h2 id="sh">Appendix ${apxOf(id)}: ${esc(d.name)}</h2><img src="${u}" alt="${esc(d.name)}" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="close">Close</button></div>`,'file');return;}
+ try{const r=await saveFile(d.name,blob,d.type||'application/octet-stream');if(r==='saved')toast('Saved '+d.name);}catch(e){toast('Couldn\'t open that file');}
+}
+let PDFP=null;
+// The PDF tool (pdf-lib) is only downloaded the first time a PDF is made.
+function loadPdfLib(){if(window.PDFLib)return Promise.resolve(window.PDFLib);if(PDFP)return PDFP;PDFP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js';sc.onload=()=>window.PDFLib?res(window.PDFLib):rej(new Error('PDF tool did not load'));sc.onerror=()=>{PDFP=null;rej(new Error('Could not load the PDF tool. Check the internet connection.'))};document.head.appendChild(sc);});return PDFP;}
+// The PDF's built-in fonts only know basic characters, so others are swapped for look-alikes.
+const winAnsi=t=>String(t??'').replace(/[→]/g,'->').replace(/[^\x20-\x7E\xA0-\xFF‘’“”–—•…]/g,'-');
+// Builds the agenda PDF, with each attached document merged in as an appendix.
+async function agendaPdf(){
+ const L=await loadPdfLib(),{PDFDocument,StandardFonts,rgb}=L,m=M();
+ const doc=await PDFDocument.create();doc.setTitle(m.title+' Agenda');doc.setAuthor("Graduate Students' Union");
+ const F=await doc.embedFont(StandardFonts.Helvetica),FB=await doc.embedFont(StandardFonts.HelveticaBold),FI=await doc.embedFont(StandardFonts.HelveticaOblique);
+ const W=612,H=792,ML=64,MR=64,MB=70,maroon=rgb(.478,.114,.18),grey=rgb(.36,.31,.32),ink=rgb(.1,.08,.09);
+ const apx=apxList();
+ let page,y;const pages=[];const newPage=()=>{page=doc.addPage([W,H]);pages.push(page);y=H-64;};newPage();
+ const wrap=(text,font,size,width)=>{const words=winAnsi(text).split(/\s+/).filter(Boolean);const out=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(font.widthOfTextAtSize(t,size)<=width)cur=t;else{if(cur)out.push(cur);cur=w;}}if(cur)out.push(cur);return out.length?out:[''];};
+ const write=(text,o={})=>{const font=o.font||F,size=o.size||11,x=o.x||ML,width=o.width||(W-MR-x),gap=o.gap??4;for(const ln of wrap(text,font,size,width)){if(y-size<MB)newPage();y-=size;page.drawText(ln,{x,y,size,font,color:o.color||ink});y-=gap;}};
+ const longD=new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ write("Graduate Students' Union of Memorial University of Newfoundland",{font:FB,size:10,color:maroon});y-=6;
+ write(m.title,{font:FB,size:22,gap:6});write('Agenda',{size:14,color:grey,gap:10});
+ const when=[longD,(m.start?fmtT(m.start):'')+(m.end?(m.start?' to ':'Ends by ')+fmtT(m.end):'')].filter(Boolean).join('  |  ');
+ write(when,{size:11});if(m.loc)write(m.loc,{size:11});
+ const ch=m.chair?nameOf(m.chair):'';if(ch||m.sec)write([ch&&'Chair: '+ch,m.sec&&'Recording secretary: '+m.sec].filter(Boolean).join('  |  '),{size:10,color:grey});
+ y-=8;page.drawLine({start:{x:ML,y},end:{x:W-MR,y},thickness:1.5,color:maroon});y-=18;
+ m.agenda.forEach((it,i)=>{
+  const tW=W-MR-ML-28-(it.mins?52:0),tl=wrap(it.t||ITYPES[it.type],FB,12,tW);
+  if(y-16*tl.length-(it.type==='motion'?60:0)<MB)newPage();
+  tl.forEach((ln,j)=>{y-=12;if(j===0){page.drawText((i+1)+'.',{x:ML,y,size:12,font:FB,color:maroon});if(it.mins){const s=it.mins+' min';page.drawText(s,{x:W-MR-F.widthOfTextAtSize(s,10),y,size:10,font:F,color:grey});}}page.drawText(ln,{x:ML+28,y,size:12,font:FB,color:ink});y-=5;});
+  const X=ML+28;
+  if(it.type==='motion'){
+   const ty=S.types.find(t=>t.id===it.tid)||S.types[0];y-=2;
+   if(it.text)write('BIRT '+String(it.text).replace(/^that\s+/i,'').replace(/^be it resolved( that)?\s*/i,''),{x:X,size:11,font:F});
+   const who=[it.mover&&'Moved: '+it.mover,it.seconder&&'Seconded: '+it.seconder].filter(Boolean).join('  |  ');if(who)write(who,{x:X,size:10,color:grey});
+   write('Requires: '+thrText(ty.thr,ty.base).toLowerCase()+(ty.ref&&ty.ref!=='RONR'?' (Constitution '+ty.ref+')':' (Robert\'s Rules)'),{x:X,size:10,color:grey});
+   if(ty.notice)write('Notice: '+ty.notice,{x:X,size:10,color:grey});
+   if(it.late)write('Document circulated late: needs special leave of the Board before discussion (Constitution 8.4.4).',{x:X,size:10,font:FI,color:maroon});
+  }
+  const ap=apx.filter(a=>a.i===i);if(ap.length){y-=2;write('See '+ap.map(a=>'Appendix '+a.L+': '+a.d.name).join('; '),{x:X,size:10,color:maroon});}
+  y-=10;
+ });
+ y-=6;write('Under Constitution 8.4.4, documents not circulated at least five days before the meeting may only be discussed with special leave of the Board.',{size:9,font:FI,color:grey});
+ if(apx.length){y-=12;write('Appendices',{font:FB,size:13,gap:6});apx.forEach(a=>write('Appendix '+a.L+':  '+a.d.name+'   (item '+(a.i+1)+')'+(docKind(a.d)==='other'?'  - circulated separately':''),{size:10.5}));}
+ pages.forEach((p,i)=>{const t=winAnsi(m.title+'  |  '+longD);p.drawText(t,{x:ML,y:40,size:9,font:F,color:grey});const n='Page '+(i+1)+' of '+pages.length;p.drawText(n,{x:W-MR-F.widthOfTextAtSize(n,9),y:40,size:9,font:F,color:grey});});
+ for(const a of apx){
+  const cover=doc.addPage([W,H]);let cy=H-200;
+  const ct=(t,o)=>{for(const ln of wrap(t,o.font,o.size,W-ML-MR)){cover.drawText(ln,{x:ML,y:cy,size:o.size,font:o.font,color:o.color||ink});cy-=o.size+6;}};
+  ct('Appendix '+a.L,{font:FB,size:30,color:maroon});cy-=6;ct(a.d.name,{font:FB,size:16});ct('For item '+(a.i+1)+': '+(a.it.t||ITYPES[a.it.type]),{font:F,size:12,color:grey});ct(m.title+'  |  '+longD,{font:F,size:11,color:grey});
+  const k=docKind(a.d);let blob=null;try{blob=await getFile(a.d.id)}catch(e){}
+  const note=t=>{cy-=20;ct(t,{font:FI,size:11,color:maroon});};
+  if(!blob){note('This file is no longer stored in this browser. Attach it again to include it.');continue;}
+  try{
+   if(k==='pdf'){const src=await PDFDocument.load(await blob.arrayBuffer(),{ignoreEncryption:true});const cp=await doc.copyPages(src,src.getPageIndices());cp.forEach((pg,j)=>{doc.addPage(pg);const lab='Appendix '+a.L+' - page '+(j+1)+' of '+cp.length;pg.drawText(lab,{x:pg.getWidth()-24-F.widthOfTextAtSize(lab,8),y:12,size:8,font:F,color:grey});});}
+   else if(k==='png'||k==='jpg'){const bytes=await blob.arrayBuffer();const img=k==='png'?await doc.embedPng(bytes):await doc.embedJpg(bytes);const pg=doc.addPage([W,H]);const sc=Math.min((W-2*ML)/img.width,(H-2*64)/img.height,1);const w=img.width*sc,h=img.height*sc;pg.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h});}
+   else note('This file type can\'t be merged into the PDF. Circulate it separately, or attach it as a PDF.');
+  }catch(e){note('This file couldn\'t be merged (it may be protected or damaged). Circulate it separately.');}
+ }
+ return await doc.save();
+}
+let lastUrl='';
+// Downloads a file, with a backup link in case the browser blocks the download.
+async function saveFile(fname,bytes,mime){
+ if(lastUrl)try{URL.revokeObjectURL(lastUrl)}catch(e){}
+ const url=lastUrl=URL.createObjectURL(new Blob([bytes],{type:mime}));
+ try{const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();}catch(e){}
+ openSheet(`<h2 id="sh">Your file is ready</h2><p>It should have downloaded. If not, use this link:</p><p><a class="btnlink" href="${url}" download="${esc(fname)}">Download ${esc(fname)}</a></p><p class="hint">Or <a href="${url}" target="_blank" rel="noopener">open it in a new tab</a> and save it from there.</p><div class="row"><button type="button" class="pri" data-act="close">Done</button></div>`,'file');
+ return 'fallback';
+}
+async function runSave(btn,make,fname,mime,ok){
+ const old=btn.textContent;btn.disabled=true;btn.textContent='Building…';
+ try{const bytes=await make();const r=await saveFile(fname.replace(/[\\/:*?"<>|]+/g,'-'),bytes,mime);if(r==='saved')toast(ok);}
+ catch(e){toast('Couldn\'t make the file: '+((e&&e.message)||e));}
+ finally{btn.disabled=false;btn.textContent=old;}
+}
+function downloadAgenda(btn){runSave(btn,agendaPdf,'GSU '+M().title+' Agenda '+M().date+'.pdf','application/pdf','Agenda PDF saved');}
+// Reads the minutes text back into parts (headings, motions, speakers...) so it can be styled.
+function parseMinutes(text){
+ const lines=String(text||'').split('\n'),B=[];let i=0;const head=[];
+ while(i<lines.length&&!lines[i].trim())i++;
+ while(i<lines.length&&head.length<3&&lines[i].trim()){head.push(lines[i].trim());i++;}
+ const H0={t:'head',org:head[0]||'',title:head[1]||'',when:head[2]||'',meta:[]};B.push(H0);
+ let mot=null,r;
+ for(;i<lines.length;i++){
+  const raw=lines[i],ln=raw.trim();
+  if(!ln){continue;}
+  if(r=ln.match(/^(Chair|Recording secretary):\s*(.*)$/)){H0.meta.push(r[1]+': '+r[2]);continue;}
+  if(r=ln.match(/^(Present|Proxies|Regrets|Absent|Also present|Members present):\s*(.*)$/)){mot=null;if(r[2].trim()&&!/^none$/i.test(r[2].trim()))B.push({t:'att',k:r[1],v:r[2],names:r[2].split(/,\s*(?![^()]*\))/).map(x=>x.trim()).filter(Boolean)});continue;}
+  if(/^IN CAMERA SESSION/i.test(ln)){mot=null;B.push({t:'cam'});continue;}
+  if(/^Not for distribution/i.test(ln)){B.push({t:'camnote',v:ln});continue;}
+  if((r=ln.match(/^(\d+)\.\s+(.+)$/))&&!/[a-z]/.test(r[2])){mot=null;B.push({t:'item',n:r[1],v:r[2]});continue;}
+  if(/^ACTION ITEMS$/i.test(ln)){mot=null;B.push({t:'h2',v:'Action items'});continue;}
+  if(r=ln.match(/^((?:In-camera )?[Mm]otion \d+):\s*(.*)$/)){mot={t:'motion',label:r[1],text:r[2],who:'',res:'',detail:''};B.push(mot);continue;}
+  if(mot&&/^Moved:/i.test(ln)){mot.who=ln.replace(/\s{2,}/g,'  |  ');continue;}
+  if(mot&&(r=ln.match(/^(CARRIED|DEFEATED|CHAIR UPHELD|CHAIR OVERRULED|OBJECTION SUSTAINED|OBJECTION FAILS|SUSTAINED|NOT SUSTAINED|KILLED|NOT CONSIDERED)\.?\s*(.*)$/i))){mot.res=r[1].toUpperCase();mot.detail=r[2];continue;}
+  mot=null;
+  if(/^[•\-*]\s/.test(ln)){B.push({t:'bullet',v:ln.replace(/^[•\-*]\s+/,'')});continue;}
+  if(/^\s+/.test(raw)&&(r=ln.match(/^Q(?:\s*\(([^)]*)\))?:\s*(.*)$/))){B.push({t:'q',who:r[1]||'',v:r[2]});continue;}
+  if(/^\s+/.test(raw)&&(r=ln.match(/^A:\s*(.*)$/))){B.push({t:'a',v:r[1]});continue;}
+  if(r=ln.match(/^(\d{1,2}:\d{2}\s*[ap]\.?m\.?):\s*(.*)$/i)){B.push({t:'event',time:r[1],v:r[2]});continue;}
+  if((r=ln.match(/^(.{2,90}?) (reported|spoke)(?::\s*(.*)|\.)$/))){B.push({t:'spk',who:r[1],verb:r[2],v:r[3]||''});continue;}
+  if(/^\(In-camera business/.test(ln)){B.push({t:'note',v:ln});continue;}
+  B.push({t:'p',v:ln});
+ }
+ return B;
+}
+function itemTitle(n,v){const it=M().agenda[+n-1];if(it&&(it.t||'').toUpperCase()===v)return it.t;return v===v.toUpperCase()?v.charAt(0)+v.slice(1).toLowerCase():v;}
+const resYes=r=>/^(CARRIED|CHAIR UPHELD|OBJECTION SUSTAINED|SUSTAINED)$/.test(r);
+// The formatted minutes shown on screen.
+function minutesHTML(text){
+ const B=parseMinutes(text);let h='',inAtt=false,inList=false;
+ const closeAtt=()=>{if(inAtt){h+='</dl>';inAtt=false}},closeList=()=>{if(inList){h+='</ul>';inList=false}};
+ for(const b of B){
+  if(b.t!=='att')closeAtt();if(b.t!=='bullet')closeList();
+  switch(b.t){
+   case 'head':h+=`<div class="mh-org">${esc(b.org)}</div><h1 class="mh-title">${esc(b.title)}</h1><div class="mh-sub">Minutes</div><div class="mh-when">${esc(b.when)}</div>${b.meta.length?`<div class="mh-meta">${esc(b.meta.join('  |  '))}</div>`:''}<hr class="mh-rule">`;break;
+   case 'att':h+=`<div class="m-attg"><h4>${esc(b.k==='Members present'?b.k:b.k)}${b.k==='Members present'?'':` <span>(${b.names.length})</span>`}</h4>${b.k==='Members present'?`<p>${esc(b.v)}</p>`:`<ul class="m-names ${b.names.length<=3?'one':''}">${b.names.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`}</div>`;break;
+   case 'item':h+=`<h2 class="m-item"><span>${esc(b.n)}.</span>${esc(itemTitle(b.n,b.v))}</h2>`;break;
+   case 'h2':h+=`<h2 class="m-item"><span></span>${esc(b.v)}</h2>`;break;
+   case 'motion':h+=`<div class="m-mot"><div class="m-motl">${esc(b.label)}</div><div class="m-mott">BIRT ${esc(String(b.text).replace(/^BIRT\s+/i,''))}</div>${b.who?`<div class="m-who">${esc(b.who)}</div>`:''}${b.res?`<div class="m-res"><span class="m-badge ${resYes(b.res)?'y':'n'}">${esc(b.res)}</span><span>${esc(b.detail)}</span></div>`:''}</div>`;break;
+   case 'spk':h+=`<p class="m-spk"><b>${esc(b.who)}</b> <span class="m-verb">${esc(b.verb)}</span>${b.v?': '+esc(b.v):'.'}</p>`;break;
+   case 'q':h+=`<p class="m-q"><b>Q${b.who?' ('+esc(b.who)+')':''}:</b> ${esc(b.v)}</p>`;break;
+   case 'a':h+=`<p class="m-q m-a"><b>A:</b> ${esc(b.v)}</p>`;break;
+   case 'event':h+=`<p class="m-ev"><span>${esc(b.time)}</span>${esc(b.v)}</p>`;break;
+   case 'bullet':if(!inList){h+='<ul class="m-ul">';inList=true}h+=`<li>${esc(b.v)}</li>`;break;
+   case 'cam':h+=`<div class="m-cam">In camera session · Confidential</div>`;break;
+   case 'camnote':case 'note':h+=`<p class="m-note">${esc(b.v)}</p>`;break;
+   default:h+=`<p>${esc(b.v)}</p>`;
+  }
+ }
+ closeAtt();closeList();
+ h+=`<div class="m-sign"><div><span></span>Chair</div><div><span></span>Recording secretary</div></div>`;
+ return h;
+}
+// The minutes as a PDF.
+async function minutesPdf(text){
+ const L=await loadPdfLib(),{PDFDocument,StandardFonts,rgb}=L,m=M();
+ const doc=await PDFDocument.create();doc.setTitle(m.title+' Minutes');doc.setAuthor("Graduate Students' Union");
+ const F=await doc.embedFont(StandardFonts.Helvetica),FB=await doc.embedFont(StandardFonts.HelveticaBold),FI=await doc.embedFont(StandardFonts.HelveticaOblique);
+ const W=612,H=792,ML=64,MR=64,MB=70,maroon=rgb(.478,.114,.18),grey=rgb(.36,.31,.32),ink=rgb(.1,.08,.09),tint=rgb(.973,.949,.953),line=rgb(.886,.824,.835);
+ let page,y;const pages=[];const np=()=>{page=doc.addPage([W,H]);pages.push(page);y=H-64;};np();
+ const wrap=(t,font,size,width)=>{const words=winAnsi(t).split(/\s+/).filter(Boolean);const out=[];let cur='';for(const w of words){const x=cur?cur+' '+w:w;if(font.widthOfTextAtSize(x,size)<=width)cur=x;else{if(cur)out.push(cur);cur=w;}}if(cur)out.push(cur);return out.length?out:[''];};
+ const write=(t,o={})=>{const font=o.font||F,size=o.size||10.5,x=o.x||ML,width=o.width||(W-MR-x),gap=o.gap??4;for(const ln of wrap(t,font,size,width)){if(y-size<MB)np();y-=size;page.drawText(ln,{x,y,size,font,color:o.color||ink});y-=gap;}};
+ const rich=(parts,o={})=>{/* parts: [[text,font,color]] flowing on lines */const size=o.size||10.5,x0=o.x||ML,maxX=W-MR,gap=o.gap??4;let x=x0;const nl=()=>{y-=size+gap;if(y<MB){np();y-=size;}x=x0;};if(y-size<MB)np();y-=size;for(const [txt,font,color] of parts){for(const w of winAnsi(txt).split(/(\s+)/)){if(!w)continue;const ww=font.widthOfTextAtSize(w,size);if(/^\s+$/.test(w)){if(x>x0)x+=font.widthOfTextAtSize(' ',size);continue;}if(x+ww>maxX&&x>x0)nl();page.drawText(w,{x,y,size,font,color:color||ink});x+=ww;}}y-=gap;};
+ const B=parseMinutes(text);
+ for(const b of B){
+  switch(b.t){
+   case 'head':write(b.org,{font:FB,size:10,color:maroon});y-=6;write(b.title,{font:FB,size:22,gap:6});write('Minutes',{size:14,color:grey,gap:10});write(b.when,{size:11});if(b.meta.length)write(b.meta.join('  |  '),{size:10,color:grey});y-=8;page.drawLine({start:{x:ML,y},end:{x:W-MR,y},thickness:1.5,color:maroon});y-=14;break;
+   case 'att':{if(y-40<MB)np();y-=4;const hd=winAnsi(b.k+(b.k==='Members present'?'':'  ('+b.names.length+')'));y-=10.5;page.drawText(hd,{x:ML,y,size:10.5,font:FB,color:maroon});y-=6;
+    if(b.k==='Members present'){write(b.v,{size:10});y-=4;break;}
+    const cols=1,cw=W-ML-MR;
+    for(let k=0;k<b.names.length;k+=cols){const rowL=[];for(let c=0;c<cols&&k+c<b.names.length;c++)rowL.push(wrap(b.names[k+c],F,9.5,cw));const hgt=Math.max(...rowL.map(x=>x.length))*12.5;if(y-hgt<MB)np();rowL.forEach((ls,c)=>ls.forEach((l,j)=>page.drawText(l,{x:ML+c*(cw+18),y:y-9.5-j*12.5,size:9.5,font:F,color:ink})));y-=hgt+1;}
+    y-=8;break;}
+   case 'item':case 'h2':{if(y-(b.t==='item'?120:60)<MB)np();y-=14;page.drawLine({start:{x:ML,y:y+4},end:{x:W-MR,y:y+4},thickness:b.t==='item'&&b.n==='1'?1.5:.6,color:b.n==='1'?maroon:line});y-=10;const title=b.t==='item'?itemTitle(b.n,b.v):b.v;const tl=wrap(title,FB,13,W-MR-ML-28);tl.forEach((l,j)=>{y-=13;if(j===0&&b.n)page.drawText(b.n+'.',{x:ML,y,size:13,font:FB,color:maroon});page.drawText(l,{x:b.n?ML+28:ML,y,size:13,font:FB,color:ink});y-=4;});y-=4;break;}
+   case 'motion':{const X=ML+12,Wd=W-MR-X-12;const tl=wrap('BIRT '+String(b.text).replace(/^BIRT\s+/i,''),F,11,Wd),wl=b.who?wrap(b.who,F,9.5,Wd):[],dl=b.detail?wrap(b.detail,F,9.5,Wd-80):[];
+    const hgt=14+tl.length*15+wl.length*13+(b.res?Math.max(1,dl.length)*13+8:0)+12;if(y-hgt<MB)np();y-=6;const top=y;
+    page.drawRectangle({x:ML,y:top-hgt,width:W-MR-ML,height:hgt,color:tint,borderColor:line,borderWidth:.6});
+    y-=14;page.drawText(winAnsi(b.label.toUpperCase()),{x:X,y,size:8.5,font:FB,color:maroon});y-=4;
+    tl.forEach(l=>{y-=11;page.drawText(l,{x:X,y,size:11,font:F,color:ink});y-=4;});
+    wl.forEach(l=>{y-=9.5;page.drawText(l,{x:X,y,size:9.5,font:F,color:grey});y-=3.5;});
+    if(b.res){y-=6;const yes=resYes(b.res),bw=FB.widthOfTextAtSize(b.res,9)+14;y-=12;page.drawRectangle({x:X,y:y-3,width:bw,height:14,color:yes?maroon:rgb(1,1,1),borderColor:yes?maroon:grey,borderWidth:.8});page.drawText(winAnsi(b.res),{x:X+7,y:y+.5,size:9,font:FB,color:yes?rgb(1,1,1):grey});
+     (dl.length?dl:['']).forEach((l,j)=>{if(j)y-=13;page.drawText(l,{x:X+bw+10,y:y+.5,size:9.5,font:F,color:grey});});}
+    y=top-hgt-8;break;}
+   case 'spk':rich([[b.who+' ',FB],[b.verb+(b.v?': ':'.'),F,grey],[b.v,F]],{size:10.5});break;
+   case 'q':rich([['Q'+(b.who?' ('+b.who+')':'')+': ',FB,grey],[b.v,F]],{x:ML+18,size:10});break;
+   case 'a':rich([['A: ',FB,grey],[b.v,F]],{x:ML+18,size:10});break;
+   case 'event':rich([[b.time+'  ',F,grey],[b.v,F]],{size:10});break;
+   case 'bullet':rich([['•  ',FB,maroon],[b.v,F]],{size:10.5});break;
+   case 'cam':{np();page.drawRectangle({x:ML,y:y-26,width:W-MR-ML,height:26,color:maroon});page.drawText('IN CAMERA SESSION  |  CONFIDENTIAL',{x:ML+12,y:y-17,size:11,font:FB,color:rgb(1,1,1)});y-=40;break;}
+   case 'camnote':case 'note':write(b.v,{font:FI,size:9.5,color:grey});break;
+   default:write(b.v,{size:10.5});
+  }
+ }
+ if(y-110<MB)np();y-=50;
+ const cw=(W-ML-MR-40)/2.4;['Chair','Recording secretary'].forEach((l,j)=>{const x=ML+j*(cw+20);page.drawLine({start:{x,y},end:{x:x+cw,y},thickness:.7,color:grey});page.drawText(l,{x,y:y-12,size:9,font:F,color:grey});});
+ pages.forEach((p,i)=>{const t=winAnsi(m.title+' minutes  |  '+new Date(m.date+'T12:00').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}));p.drawText(t,{x:ML,y:40,size:9,font:F,color:grey});const n='Page '+(i+1)+' of '+pages.length;p.drawText(n,{x:W-MR-F.widthOfTextAtSize(n,9),y:40,size:9,font:F,color:grey});});
+ return await doc.save();
+}
+
+
+// Rules page: the editable table of motion kinds and the votes they need.
+function renderRules(){
+ $('#v-rules').innerHTML=`<div class="setwrap"><div class="panel"><h2>Rules</h2><p class="hint">Vote thresholds come from the GSU Constitution. Anything it doesn't cover follows Robert's Rules. Change these only if a GSU policy says otherwise.</p><p class="prep" style="margin:10px 0 14px;font-size:15px"><b>§</b> is the section of the GSU Constitution (or By-Laws) the rule comes from. <b>RONR</b> means <i>Robert's Rules of Order Newly Revised</i>, the current edition of Robert's Rules: the Constitution doesn't set a vote for that motion, so Robert's Rules decides (Constitution 8.10).</p><div class="scroll"><table class="t rules"><colgroup><col><col style="width:8.5em"><col style="width:11.5em"><col style="width:9.5em"></colgroup><thead><tr><th>Kind of motion</th><th>Needs</th><th>Of</th><th>§</th></tr></thead><tbody>${S.types.map((t,i)=>`<tr><td><textarea data-ty="${i}" data-f="name" rows="1" aria-label="Name" class="tyname">${esc(t.name)}</textarea>${t.notice?`<div class="hint" style="margin:2px 0 0">${esc(t.notice)}</div>`:''}</td><td><select data-ty="${i}" data-f="thr" aria-label="Threshold">${Object.entries(THR).map(([k,v])=>`<option value="${k}" ${t.thr===k?'selected':''}>${v}</option>`).join('')}</select></td><td><select data-ty="${i}" data-f="base" aria-label="Of">${Object.entries({cast:'votes cast',present:'members present',entire:'all Directors'}).map(([k,v])=>`<option value="${k}" ${t.base===k?'selected':''}>${v}</option>`).join('')}</select></td><td><input data-ty="${i}" data-f="ref" value="${esc(t.ref)}" aria-label="Section"></td></tr>`).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><button type="button" data-act="tyadd">Add a kind of motion</button><button type="button" data-act="tyreset">Restore defaults</button></div>
+ <h3 style="margin-top:24px">Start over</h3><p class="hint">“New meeting” keeps your Directors, rules and land acknowledgement, and takes you to step 1 to prepare the next one.</p><div class="row"><button type="button" class="pri" data-act="newmeeting">Prepare a new meeting</button></div></div></div>`;
+}
+// Turns pasted agenda text into items. A line starting "That..." or "BIRT" becomes the
+// wording of the motion above it.
+function parseAgenda(txt){
+ const out=[];
+ txt.split('\n').forEach(l=>{
+  const raw=l.trim();if(!raw)return;
+  const s=raw.replace(/^(\(?([0-9]+(\.[0-9]+)*|[a-z]|[ivx]+)[.)]\s+)/i,'').trim();
+  if(/^(that|birt|be it resolved)\b/i.test(s)&&out.length){const p=out[out.length-1];p.text=(p.text?p.text+' ':'')+s.replace(/^(birt|be it resolved)( that)?\s*/i,'That ');p.type='motion';return;}
+  const lo=s.toLowerCase();
+  const type=/call to order/.test(lo)?'order':/land|territor/.test(lo)?'land':/agenda/.test(lo)?'agenda':/minutes/.test(lo)?'minutes':/adjourn/.test(lo)?'adjourn':/in.?camera/.test(lo)?'camera':/report/.test(lo)?'report':/other business|announcement/.test(lo)?'other':/motion|ratif|by-?law|approv|amend|resolution/.test(lo)?'motion':'discussion';
+  const tid=/ratif/.test(lo)?'ratify':/by-?law/.test(lo)?'bylaw':/standing resolution/.test(lo)?'sr':/censure/.test(lo)?'censure':/reprimand/.test(lo)?'reprimand':'ord';
+  out.push(blankItem({t:s,type,tid}));
+ });
+ return out;
+}
+
+// ---------- minutes ----------
+// Writes the minutes as plain text from the meeting record. In-camera business only appears
+// in the separate confidential section, when that box is ticked.
+function minutesText(){
+ const m=M(),L=[],longD=new Date(m.date+'T12:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ L.push('GRADUATE STUDENTS\' UNION OF MEMORIAL UNIVERSITY OF NEWFOUNDLAND',m.title,longD+(m.loc?' · '+m.loc:''));
+ if(m.chair)L.push('Chair: '+nameOf(m.chair));if(m.sec)L.push('Recording secretary: '+m.sec);
+ L.push('');
+ if(bod()){
+  const by=st=>S.roster.filter(p=>A(p.id).st===st);
+  if(by('present').length)L.push('Present: '+by('present').map(p=>p.name+' ('+p.pos+')').join(', '));
+  if(by('proxy').length)L.push('Proxies: '+by('proxy').map(p=>(A(p.id).proxy||'unnamed')+' for '+p.name+' ('+p.pos+')').join(', '));
+  if(by('regrets').length)L.push('Regrets: '+by('regrets').map(p=>p.name+' ('+p.pos+')').join(', '));
+  {const ab=S.roster.filter(p=>!A(p.id).st||A(p.id).st==='absent');if(ab.length)L.push('Absent: '+ab.map(p=>p.name+' ('+p.pos+')').join(', '));}
+  const al=m.extra.filter(x=>x.id!==m.chair);if(al.length)L.push('Also present: '+al.map(x=>x.name+(x.pos?' ('+x.pos+')':'')+(x.kind==='guest'?', guest':'')).join(', '));
+  
+ }else L.push('Members present: '+vp());
+ if(bod()){const moves=S.roster.filter(p=>A(p.id).arr||A(p.id).left).map(p=>p.name+(A(p.id).arr?' arrived at '+A(p.id).arr:'')+(A(p.id).left?(A(p.id).arr?' and':'')+' left at '+A(p.id).left:''));if(moves.length)L.push(moves.join('; ')+'.');}
+ L.push('');
+ let mn=0,cmn=0;const CAM=[];
+ const talkLines=(t,it)=>{const ps=posOf(t.name),o=[t.name+(ps?' ('+ps+')':'')+(it.type==='report'?' reported':' spoke')+(t.notes?': '+t.notes.trim():'.')];(t.qs||[]).forEach(q=>o.push('    Q'+(q.from?' ('+q.from+')':'')+': '+q.q+(q.a?'\n    A: '+q.a:'')));return o;};
+ const entLines=(l,cam)=>{if(l.kind==='event'){return /^Meeting called/.test(l.title)?[]:[l.t+': '+l.title+(l.sub?'. '+l.sub:'')];}if(l.kind==='motion'){const n=cam?'In-camera motion '+(++cmn):'Motion '+(++mn);return ['',n+': BIRT '+String(l.text||'').replace(/^that\s+/i,''),'Moved: '+(l.mover||'—')+'    Seconded: '+(l.seconder||'—'),l.res.toUpperCase()+'. '+l.sub+(l.rescinded?' (Rescinded later in the meeting.)':''),''];}return [l.title+(l.text?': '+l.text:'')+'. '+l.res+'. '+(l.sub||'')];};
+ m.agenda.forEach((it,i)=>{
+  L.push((i+1)+'. '+(it.t||ITYPES[it.type]).toUpperCase());
+  const ents=m.log.filter(l=>l.item===i&&!l.cam),cents=m.log.filter(l=>l.item===i&&l.cam);
+  if(it.type==='order'&&m.started)L.push('The meeting was called to order at '+m.started+(m.chair?' by '+nameOf(m.chair):'')+'. Quorum was present ('+(bod()?qCounted()+' Directors; '+qNeed()+' required'+(summer()?', summer quorum':''):vp()+' members')+').');
+  if(it.type==='land'&&S.land&&S.land.trim())L.push(S.land.trim());
+  const tk=(it.talks||[]).concat(it.cur?[it.cur]:[]),ptk=tk.filter(t=>!t.cam),ctk=tk.filter(t=>t.cam);
+  ptk.forEach(t=>L.push(...talkLines(t,it)));
+  if(ptk.length)L.push('');
+  ents.forEach(l=>L.push(...entLines(l,false)));
+  (m.camLog||[]).forEach(c=>{if(c.item===i)L.push('The Board moved in camera at '+c.in+'.');if(c.outItem===i&&c.out)L.push('The Board returned to open session at '+c.out+'.');});
+  if(it.notes)L.push(it.notes);
+  const ca=m.actions.filter(x=>x.cam&&x.item===i);
+  if(ctk.length||cents.length||it.camNotes||ca.length){const C=[(i+1)+'. '+(it.t||ITYPES[it.type]).toUpperCase()];ctk.forEach(t=>C.push(...talkLines(t,it)));cents.forEach(l=>C.push(...entLines(l,true)));if(it.camNotes)C.push(it.camNotes);ca.forEach(x=>C.push('Action: '+x.who+': '+x.what+(x.when?' (by '+x.when+')':'')));CAM.push(C.join('\n'));}
+  if(it.type==='adjourn'&&m.adjourned)L.push('The meeting was adjourned at '+m.adjourned+'.');
+  L.push('');
+ });
+ if(m.unfinished)L.push('Unfinished business: '+m.unfinished,'');
+ const pa=m.actions.filter(x=>!x.cam);if(pa.length){L.push('ACTION ITEMS');pa.forEach(a=>L.push('• '+a.who+': '+a.what+(a.when?' (by '+a.when+')':'')));L.push('');}
+ if(CAM.length){if(m.incCam){L.push('','IN CAMERA SESSION (CONFIDENTIAL)','Not for distribution with the public minutes.','',CAM.join('\n\n'),'');}else L.push('(In-camera business is recorded separately and is not included here.)');}
+ return L.join('\n').replace(/\.\.(\s|$)/g,'.$1').replace(/\n{3,}/g,'\n\n');
+}
+// Edited minutes are kept separately for the public and the confidential versions.
+function minKey(){return M().incCam?'cam':'pub';}
+function currentMinutes(){const m=M(),e=m.minEdit&&m.minEdit[minKey()];return typeof e==='string'?e:minutesText();}
+function renderMinutes(){
+ const m=M(),edited=!!(m.minEdit&&typeof m.minEdit[minKey()]==='string');
+ const ta=$('#mined');if(ta&&document.activeElement===ta)return;
+ $('#v-minutes').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px;align-items:flex-start"><div><h2>Minutes</h2><p class="hint" style="max-width:60ch">${edited?'You\'ve edited these minutes. Anything new in the meeting won\'t be added automatically.':'A live draft built from attendance, notes and every vote. Use “Edit text” to change it; your changes are saved and show here formatted.'}</p></div><div class="row"><label class="row" style="font-size:14px;flex-wrap:nowrap;white-space:nowrap"><input type="checkbox" id="inccam" ${m.incCam?'checked':''} style="min-height:20px;width:20px"> Include the confidential in-camera section</label><button class="pri" data-act="copymin">Copy</button><button data-act="minpdf">Download PDF</button>${edited?'<button data-act="minreset">Rebuild from the meeting record</button>':''}</div></div>
+ ${edited&&minutesText()!==m.minBase?.[minKey()]?'<div class="banner"><span>The meeting record has changed since you started editing. Rebuild to pull the changes in (this replaces your edits; Undo brings them back).</span><button data-act="minreset">Rebuild</button></div>':''}
+ <div class="mtabs" role="tablist"><button role="tab" aria-selected="${m.minView!=='edit'}" class="${m.minView!=='edit'?'on':''}" data-act="minview" data-v="fmt">Formatted</button><button role="tab" aria-selected="${m.minView==='edit'}" class="${m.minView==='edit'?'on':''}" data-act="minview" data-v="edit">Edit text</button></div>
+ ${m.minView==='edit'?`<textarea class="doc mined" id="mined" spellcheck="true" aria-label="Minutes">${esc(currentMinutes())}</textarea><p class="hint">Keep the patterns ("1. ITEM TITLE", "Motion 2: BIRT…", "Moved: … Seconded: …", "CARRIED. …") and the formatted view and PDF will style them.</p>`:`<div class="mdoc">${minutesHTML(currentMinutes())}</div>`}
+ <h3 style="margin:24px 0 8px">Full log</h3><ul class="log">${m.log.slice().reverse().map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.title)}${l.text&&l.kind!=='event'?': '+esc(l.text):''}${l.sub?` <span class="hint">${esc(l.sub)}</span>`:''}</span><span class="r ${l.y?'y':''}">${esc(l.res||'')}</span></li>`).join('')}</ul>`;
+}
+
+
+// ---------- clock ----------
+let lastBan='';
+// Runs every second: the timers and the time-limit warnings.
+function tick(){
+ const m=M(),r=remMin();
+ const T=$('#timers');
+ if(T){
+  const run=m.started&&!m.adjourned,el=run&&m.startedAt?(Date.now()-m.startedAt)/1000:0;
+  const it=curItem(),ie=run&&m.itemAt?(Date.now()-m.itemAt)/1000:0,lim=it&&it.mins?it.mins*60:0;
+  const left=r==null?'No limit':r>0?(r>=60?Math.floor(r/60)+'h '+String(Math.floor(r%60)).padStart(2,'0')+'m':Math.floor(r)+':'+String(Math.floor((r*60)%60)).padStart(2,'0'))+' left':'Time is up';
+  T.innerHTML=`<div class="tbox"><span>Meeting${m.started?' since '+esc(m.started):''}</span><b>${run?(el>=3600?Math.floor(el/3600)+':'+mmss(el%3600).padStart(5,'0'):mmss(el)):m.adjourned?'Ended '+esc(m.adjourned):'Not started'}</b></div><div class="tbox ${run&&r!=null&&r<=10?'over':''}"><span>Must end by ${m.end?esc(fmtT(m.end)):'(no limit set)'}</span><b>${run?esc(left):m.started?'—':m.end?esc(fmtT(m.end)):'No limit'}</b></div><div class="tbox ${lim&&ie>lim?'over':''}"><span>This item${lim?' · '+it.mins+' min allotted':''}</span><b>${run?mmss(ie):'—'}</b>${lim&&run?`<small>${ie>lim?'over by '+mmss(ie-lim):mmss(lim-ie)+' left'}</small>`:''}</div>`;
+ }
+ let ban='';
+ if(m.started&&!m.adjourned&&r!=null){
+  if(r<=0)ban=`<div class="banner red"><span>Time limit reached (${esc(fmtT(m.end))}). The chair declares the meeting adjourned unless a motion to extend passes by 2/3rds (§8.4.1).</span><span class="row"><button data-act="new" data-k="extend">Motion to extend</button><button data-act="declareadj">Declare adjourned</button></span></div>`;
+  else if(r<=10)ban=`<div class="banner"><span>${Math.ceil(r)} minute${Math.ceil(r)===1?'':'s'} left before the ${esc(fmtT(m.end))} time limit.</span><button data-act="new" data-k="extend">Motion to extend</button></div>`;
+ }
+ if(m.camera&&!m.adjourned)ban+=`<div class="banner red"><span>In camera. Guests have left; notes stay out of the public minutes.</span></div>`;
+ const st=$('#spktimer'),ci=curItem();if(st&&ci&&ci.cur)st.textContent=mmss((Date.now()-ci.cur.t0)/1000);
+ if(ban!==lastBan){$('#tbar').innerHTML=ban;lastBan=ban;}
+}
+const IV=setInterval(()=>{try{tick()}catch(e){}},1000);
+
+// ---------- sheet (forms) ----------
+// Pop-up panels (attendance, forms, the Sharing panel).
+let sheetKind='',draft=null;
+function openSheet(html,kind){sheetKind=kind||'';$('#sheet').innerHTML=html;$('#ov').classList.add('on');setTimeout(()=>{const f=$('#sheet [autofocus]')||$('#sheet input,#sheet textarea,#sheet select');f&&f.focus()},30);}
+function closeSheet(){$('#ov').classList.remove('on');document.querySelectorAll('.inl').forEach(x=>x.remove());document.querySelectorAll('.mb.sel').forEach(x=>x.classList.remove('sel'));sheetKind='';draft=null;}
+const field=(id,label,inner)=>`<label class="fld" for="${id}">${label}${inner}</label>`;
+// The form for a motion or point: says whether it's in order and what it needs, then asks
+// for the details.
+function openForm(k,preset,anchor){
+ preset=preset||{};
+ const show=(html,kind)=>{
+  if(!anchor)return openSheet(html,kind);
+  document.querySelectorAll('.inl').forEach(x=>x.remove());document.querySelectorAll('.mb.sel').forEach(x=>x.classList.remove('sel'));
+  const f=document.createElement('form');f.className='inl';f.innerHTML=html;anchor.after(f);anchor.classList.add('sel');sheetKind=kind||'';
+  setTimeout(()=>{const x=f.querySelector('input,textarea,select');x&&x.focus({preventScroll:true});f.scrollIntoView({block:'nearest'})},30);
+ };
+ const b=B[k],t=top(),why=inOrder(k,preset.tid);
+ if(k==='amend'&&t&&(t.agAdopt||t.agApply)&&!preset.text){const ch=agDiff();if(ch.length){preset={...preset,text:'That the agenda be approved as amended: '+ch.join('; ')+'.',agApply:1}}}
+ const req=k==='main'?['Needs a seconder','Debatable','Vote depends on the kind of motion (below)']:[b.s?'Needs a seconder':'No seconder needed',b.d?'Debatable':'Not debatable',b.a?'Can be amended':'Can\'t be amended','Vote: '+thrText(b.thr,'cast')+(b.ref?' (§'+b.ref+')':'')];
+ const title=k==='main'?'Someone makes a motion':b.n;
+ const help=k==='main'?'A main motion brings new business. Only one can be on the floor at a time.':b.h;
+ if(why){show(`<h2 id="sh">${esc(title)}</h2><div class="ruling bad"><b>Out of order.</b> ${esc(why)}</div><p class="hint">${esc(help)}</p><ul class="hint">${req.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p class="script">“The member's motion is not in order at this time.”</p><div class="row"><button class="pri" type="button" data-act="ruleout" data-k="${k}">Rule it out of order</button><button type="button" data-act="close">Cancel</button></div>`);draft={k};return;}
+ const ask=k==='main'?'main':b.ask;let body='';
+ if(ask==='main'){
+  body+=field('f-type','Kind of motion',`<select id="f-type">${S.types.map(ty=>`<option value="${ty.id}" ${ty.id===(preset.tid||'ord')?'selected':''}>${esc(ty.name)} · ${esc(thrText(ty.thr,ty.base))}</option>`).join('')}</select>`)+`<div id="f-rule" class="hint"></div>`;
+  body+=`<div id="f-rat"></div>`+field('f-text','Motion',`<textarea id="f-text" placeholder="That the GSU…" required>${esc(preset.text||'')}</textarea>`);
+ }
+ if(ask==='wording')body+=field('f-text','The motion as it would read if amended',`<textarea id="f-text" required>${esc(preset.text||t?.text||'')}</textarea>`);
+ if(ask==='time')body+=field('f-text',k==='fixtime'?'Continue at':'Postpone to',`<input id="f-text" placeholder="e.g. the January meeting" required>`);
+ if(ask==='len')body+=field('f-text','How long',`<input id="f-text" placeholder="e.g. 10 minutes">`);
+ if(ask==='ext')body+=field('f-mins','Extend by',`<select id="f-mins"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option></select>`);
+ if(ask==='committee')body+=field('f-text','Which committee, and when should it report?',`<input id="f-text" placeholder="e.g. Finance Committee, report in January" required>`);
+ if(ask==='limit')body+=field('f-text','New limit',`<input id="f-text" placeholder="e.g. 2 minutes per speaker" required>`);
+ if(ask==='issue')body+=field('f-text','What is it about?',`<input id="f-text" placeholder="For the minutes (optional)">`);
+ if(ask==='purpose')body+=field('f-text','Which rule, and to do what?',`<input id="f-text" required>`);
+ if(ask==='parts')body+=field('f-text','One part per line',`<textarea id="f-text" required>${esc((t?.text||'').split(/;\s*|\s+and that\s+/i).join('\n'))}</textarea>`);
+ if(ask==='scope')body+=field('f-scope','Close debate on',`<select id="f-scope"><option value="one">The immediately pending motion only</option><option value="all">Everything pending</option></select>`);
+ if(ask==='pickTabled')body+=field('f-pick','Which motion',`<select id="f-pick">${M().tabled.map((x,i)=>`<option value="${i}">${esc(x.text)}</option>`).join('')}</select>`);
+ if(ask==='pickLog')body+=field('f-pick','Which vote',`<select id="f-pick">${M().log.map((l,i)=>l.snap?`<option value="${i}">${esc(l.res+': '+l.text)}</option>`:'').join('')}</select>`)+'<p class="hint">The mover must have voted on the winning side.</p>';
+ if(ask==='pickAdopted')body+=field('f-pick','Which decision',`<select id="f-pick">${M().log.map((l,i)=>l.snap&&l.y&&!l.rescinded?`<option value="${i}">${esc(l.text)}</option>`:'').join('')}</select>`)+`<label class="row" style="font-size:15px;margin-bottom:12px"><input type="checkbox" id="f-notice" style="min-height:22px;width:22px"> Previous notice was given</label>`;
+ const raised=['point','privilege','inquiry','info','orders','objection'].includes(k);
+ body+=`<div class="two">${field('f-mover',raised?'Raised by':'Moved by',`<input id="f-mover" list="dl-v" autocomplete="off" value="${esc(preset.mover||'')}">`)}${k==='main'||b.s?field('f-sec','Seconded by (leave blank if not yet)',`<input id="f-sec" list="dl-v" autocomplete="off" value="${esc(preset.seconder||'')}">`):''}</div>`;
+ draft={k,forItem:preset.forItem,agApply:preset.agApply,agAdopt:preset.agAdopt,itemMain:preset.itemMain};
+ show(`<h2 id="sh">${esc(title)}</h2><div class="ruling"><b>In order.</b><ul>${req.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div><p class="hint">${esc(help)}</p>${body}<div class="row"><button class="pri" type="submit">Bring it to the floor →</button><button type="button" data-act="close">Cancel</button></div>`,'motion');
+ if(ask==='main')typeChanged(preset);
+}
+function typeChanged(preset){
+ const sel=$('#f-type');if(!sel)return;const ty=S.types.find(x=>x.id===sel.value)||S.types[0];
+ const why=inOrder('main',ty.id);const ft=$('#f-text');if(ft){ft.required=!ty.ratify;ft.placeholder=ty.ratify?'Leave blank to write it for you':'That the GSU…';}
+ $('#f-rule').innerHTML=`<b>Vote needed:</b> ${esc(thrText(ty.thr,ty.base))}${ty.ref&&ty.ref!=='RONR'?' (§'+esc(ty.ref)+')':''}${ty.base==='present'?` = ${Math.ceil((ty.thr==='maj'?0.5000001:ty.thr==='2/3'?2/3:.75)*vp())} of ${vp()} present now`:''}.${ty.notice?' Notice: '+esc(ty.notice)+'.':''}${why?' <b>'+esc(why)+'</b>':''}`;
+ const pend=M().extra.filter(x=>x.kind==='pending');
+ const it=curItem();
+ $('#f-rat').innerHTML=ty.ratify?`<div class="three">${field('f-pn','Person',`<input id="f-pn" list="dl-pend" value="${esc(preset?.pname||it?.pname||pend[0]?.name||'')}"><datalist id="dl-pend">${pend.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>`)}${field('f-pp','Position',`<input id="f-pp" value="${esc(preset?.ppos||it?.ppos||pend[0]?.pos||'')}">`)}${field('f-pk','As',`<select id="f-pk"><option value="elected">Elected Director</option><option value="exec" ${(preset?.pkind||it?.pkind)==='exec'?'selected':''}>Executive Director</option></select>`)}</div><p class="hint">If carried, they become a voting Director immediately and quorum updates.</p>`:'';
+}
+
+document.addEventListener('submit',e=>{try{onSubmit(e)}catch(err){showErr('submit',err)}},SIG);
+// Form submissions: sign-in, adding people, pasting a Directors list, and motions.
+function onSubmit(e){
+ if(e.target.id==='gateform'){e.preventDefault();const r=$('#g-role').value,pw=$('#g-pw').value,er=$('#g-err');er.textContent='Signing in…';SY.signIn(r,pw,$('#g-em')?.value).then(()=>{er.textContent=''}).catch(x=>{er.textContent=x.code==='auth/wrong-password'||x.code==='auth/invalid-credential'||x.code==='auth/invalid-login-credentials'?'Wrong password.':(x.message||String(x))});return}
+ if(!e.target.matches('#sheet,.inl'))return;
+ e.preventDefault();
+ if(sheetKind==='person'){
+  const n=$('#p-name').value.trim();if(!n)return;
+  act(()=>{const m=M();m.extra.push({id:nid(),name:n,pos:$('#p-pos').value.trim(),kind:$('#p-kind').value,arr:m.started?now():''});if(m.started)ev(n+' joined the meeting ('+$('#p-kind').selectedOptions[0].text.toLowerCase()+')');});
+  closeSheet();if($('#attbody'))openAtt();return;
+ }
+ if(sheetKind==='import'){
+  const lines=$('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  act(()=>{S.roster=lines.map(l=>{const [name,pos,kind]=l.split(/\t|\s*\|\s*/);return {id:nid(),name:(name||'').trim(),pos:(pos||'').trim(),kind:/exec/i.test(kind||pos||'')?'exec':'elected'}}).filter(p=>p.name)});
+  closeSheet();toast('Directors list replaced');return;
+ }
+ if(sheetKind==='att'){closeSheet();return;}
+ if(!draft)return;
+ const k=draft.k,v=id=>id==='#f-notice'?($(id)?.checked?'1':''):($(id)?.value?.trim()??'');
+ act(()=>makeMotion(k,v,draft));
+ closeSheet();
+}
+// Builds a motion and puts it on the floor. v(id) returns a field value; d carries draft flags.
+function makeMotion(k,v,draft){
+  const m=M(),t=top();
+  const mo={id:nid(),k,text:v('#f-text'),mover:v('#f-mover'),seconder:v('#f-sec'),v:{a:0,n:0,ab:0,cv:''},forItem:draft.forItem||curItem()?.id,agApply:draft.agApply,agAdopt:draft.agAdopt};
+  if(k==='main'){mo.tid=v('#f-type');const ty=tp(mo);if(ty.ratify){const name=v('#f-pn')||((mo.text||'').match(/^that\s+(.+?)\s+be\s+ratified/i)||[])[1]||'New Director';const ex=m.extra.find(x=>x.name.toLowerCase()===name.toLowerCase());mo.rat={name,pos:v('#f-pp'),kind:v('#f-pk'),extraId:ex?.id};if(!mo.text)mo.text=`That ${name} be ratified as ${v('#f-pp')||'a Director'}.`;}}
+  if(k==='amend'&&t){mo.target=t.id;mo.deg=t.k==='amend'?2:1}
+  if(k==='prevq')mo.scope=v('#f-scope');
+  if(k==='extend'){mo.mins=+v('#f-mins');mo.text='Extend the meeting by '+mo.mins+' minutes';}
+  if(k==='taketable'){mo.pick=+v('#f-pick');mo.text=m.tabled[mo.pick]?.text||''}
+  if(k==='reconsider'||k==='rescind'){mo.pick=+v('#f-pick');mo.text=m.log[mo.pick]?.text||'';mo.notice=!!v('#f-notice')}
+  if(k==='appeal')mo.text=m.lastRuling||'';
+  m.lastRuling=null;
+  if(t&&t.k==='main'&&k!=='objection')t.debated=true;
+  mo.stage=stageFor(mo);
+  m.stack.push(mo);
+  const it=curItem();const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(it&&it.type==='motion'&&k==='main'&&!it.moved&&mo.tid!=='leave'&&(draft.itemMain||norm(mo.text)===norm(it.text)||(mo.tid===it.tid&&it.tid!=='ord'))){it.moved=true;mo.itemMain=1;}
+  return mo;
+}
+// The attendance pop-up and the "Add someone" form.
+const attSheet=()=>`<h2 id="sh">Attendance</h2>${quoBox()}<div id="attbody">${attHTML()}</div><div class="row" style="margin-top:14px"><button class="pri" type="submit">Done</button></div>`;
+function openAtt(){openSheet(attSheet(),'att');}
+function openPerson(){openSheet(`<h2 id="sh">Add someone</h2><p class="hint">Guests, non-voting members (Adjunct Directors, staff) and people waiting to be ratified. None of them count for quorum or votes until ratified.</p>${field('p-name','Name','<input id="p-name" required autofocus>')}${field('p-pos','Position or affiliation','<input id="p-pos">')}${field('p-kind','Here as',`<select id="p-kind"><option value="guest">Guest</option><option value="nonvoting">Non-voting member</option><option value="pending">Pending ratification</option></select>`)}<div class="row"><button class="pri" type="submit">Add</button><button type="button" data-act="close">Cancel</button></div>`,'person');}
+
+// Speakers, call to order and next item. Used by both the secretary's buttons and the
+// chair's screen.
+function addSpeaker(n){const it=curItem();if(!it||!n)return;if(!it.spk)it.spk=[];if(!it.cur&&!it.spk.length)it.cur={name:n,at:now(),t0:Date.now(),notes:'',qs:[],cam:M().camera};else if(!it.spk.includes(n)&&!(it.cur&&it.cur.name===n))it.spk.push(n);}
+function spkNext(){const it=curItem();if(!it)return;if(!it.talks)it.talks=[];if(it.cur){const c=it.cur;it.talks.push({name:c.name,at:c.at,dur:(Date.now()-c.t0)/1000,notes:c.notes,qs:c.qs,cam:c.cam||M().camera});it.cur=null}if(it.spk&&it.spk.length){const n=it.spk.shift();it.cur={name:n,at:now(),t0:Date.now(),notes:'',qs:[],cam:M().camera}}}
+function nextItem(){const m=M();const it=curItem();if(it)it.done=true;m.postOrder=false;if(m.cur<m.agenda.length-1){m.cur++;m.itemAt=Date.now()}}
+function callOrder(){const m=M();if(m.started||!qmet())return;act(()=>{Object.keys(m.att).forEach(id=>{if(!m.att[id].st)m.att[id].st='absent'});S.roster.forEach(p=>{if(!m.att[p.id])m.att[p.id]={st:'absent'}});m.started=now();m.startedAt=Date.now();m.itemAt=Date.now();ev('Meeting called to order',(summer()?'Summer quorum. ':'')+'Quorum: '+qCounted()+' of '+qNeed()+' needed.');const it=curItem();if(it&&it.type==='order')it.done=true;m.postOrder=false;});toast('Called to order at '+M().started)}
+
+// ---------- live sharing (secretary side) ----------
+// The live sharing connection (see sync.js). Check-ins, requests and the chair's actions
+// arrive here; the views for the chair and the public go out from here.
+var SY=window.GSUSync||null,CHK=[],REQ=[],DONE=new Set(),liveOn=false,pubT=null,bakT=null,lastPub={},offlineOK=false,liveErr='';
+// Motions and points that members can send from their phones.
+const MK=['main','amend','refer','postpone','table','prevq','limit','pindef','divq','objection','suspend','appeal','withdraw','extend','recess','adjourn','fixtime'];
+const PK=['point','privilege','inquiry','info','orders'];
+const isSecRole=()=>!SY||SY.mode==='solo'||offlineOK||SY.role==='secretary'||SY.role==='admin';
+const canShare=()=>SY&&SY.mode!=='solo'&&(SY.role==='secretary'||SY.role==='admin');
+// Phone check-ins: pending until the secretary confirms them. Only confirmed Directors count.
+function chkStatus(uid){const m=M(),c=m.confirm[uid],k=CHK.find(x=>x.id===uid||x.uid===uid);if(k&&m.rejected[uid]===k.at)return 'rejected';if(!c)return 'pending';if(c.pid)return isIn(c.pid)?'confirmed':'away';if(c.xid)return m.extra.some(x=>x.id===c.xid&&!x.left)?'confirmed':'away';return 'confirmed';}
+const pendingChk=()=>CHK.filter(c=>chkStatus(c.uid)==='pending');
+const canVoteUid=uid=>{const c=M().confirm[uid];return !!c&&(c.gm||(c.pid&&isIn(c.pid)));};
+// Finds the Director whose name matches what someone typed.
+function rosterMatch(n){n=String(n||'').trim().toLowerCase();if(!n)return '';const ex=S.roster.find(p=>p.name.toLowerCase()===n);if(ex)return ex.id;const parts=n.split(/\s+/);const f=S.roster.filter(p=>{const q=p.name.toLowerCase();return parts.every(w=>q.includes(w))});return f.length===1?f[0].id:'';}
+// Warnings for the secretary to check before confirming someone.
+function chkFlags(c,pid){const m=M(),f=[];
+ if((c.role==='director'||c.role==='proxy')&&!pid)f.push(c.role==='proxy'?'Choose who they are a proxy for':'Not found on the Directors list');
+ if(CHK.some(x=>x.uid!==c.uid&&x.name.trim().toLowerCase()===c.name.trim().toLowerCase()&&chkStatus(x.uid)!=='rejected'))f.push('Someone else checked in with this name');
+ if(pid&&Object.entries(m.confirm).some(([u,v])=>u!==c.uid&&v.pid===pid))f.push('This Director is already confirmed on another device');
+ if(c.role==='director'&&pid&&A(pid).st==='proxy')f.push('A proxy is already recorded for this Director');
+ if(c.role==='proxy'&&pid){const p=person(pid);if(p&&p.kind==='exec')f.push("Executives can't have a proxy (By-Law 9.3)");if(isIn(pid)&&A(pid).st==='present')f.push(nameOf(pid)+' is marked present');f.push('Check the proxy is from the same department (By-Law 9.3)');}
+ return f;}
+const roleText=c=>c.role==='director'?'Director':c.role==='proxy'?'Proxy for '+(c.proxyFor||'?'):c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
+function chkHTML(){const P=pendingChk();if(!P.length)return '';
+ return `<div class="chk"><b>Checked in on the app: confirm or ask during roll call (${P.length})</b>${P.map(c=>{const pid=c.role==='proxy'?rosterMatch(c.proxyFor):c.role==='director'?rosterMatch(c.name):'';const fl=chkFlags(c,pid);const needSel=c.role==='director'||c.role==='proxy';
+  return `<div class="req"><div><b>${esc(c.name)}</b> <span class="hint">${esc(roleText(c))}${c.pos?' · '+esc(c.pos):''}</span>${fl.map(x=>`<div class="flag">${esc(x)}</div>`).join('')}</div><div class="row">${needSel?`<select data-chkpid="${esc(c.uid)}" aria-label="Match ${esc(c.name)} to a Director"><option value="">Not a Director: add as guest</option>${S.roster.map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${c.role==='proxy'?'Proxy for ':''}${esc(p.name)}</option>`).join('')}</select>`:''}<button type="button" class="sm pri" data-act="chkok" data-uid="${esc(c.uid)}">Confirm</button><button type="button" class="sm" data-act="chkno" data-uid="${esc(c.uid)}">Can't confirm</button></div></div>`}).join('')}</div>`;}
+// Confirms a check-in: marks the Director present (or the proxy), or adds a guest.
+function confirmChk(uid){const c=CHK.find(x=>x.uid===uid);if(!c)return;const sel=document.querySelector(`[data-chkpid="${CSS.escape(uid)}"]`),pid=sel?sel.value:'';
+ act(()=>{const m=M();
+  if(c.role==='director'&&pid){m.att[pid]={...A(pid),st:'present',left:'',arr:m.started?now():A(pid).arr};m.confirm[uid]={pid}}
+  else if(c.role==='proxy'&&pid){m.att[pid]={...A(pid),st:'proxy',proxy:c.name,left:'',arr:m.started?now():A(pid).arr};m.confirm[uid]={pid}}
+  else if(c.role==='member'){m.confirm[uid]={gm:1}}
+  else{const id=nid();m.extra.push({id,name:c.name,pos:c.pos||'',kind:c.role==='nonvoting'?'nonvoting':'guest',arr:m.started?now():''});m.confirm[uid]={xid:id}}
+  delete m.rejected[uid];if(m.started)ev(c.name+' joined'+(c.role==='proxy'&&pid?' as proxy for '+nameOf(pid):''));});
+ toast(c.name+' confirmed');}
+// Requests from members, with whether each is in order. Points come first.
+function reqView(){const t=top();return REQ.slice().sort((a,b)=>(PK.includes(b.k)-PK.includes(a.k))||(a.at-b.at)).map(r=>{
+ let why='';if(r.type==='motion'||r.type==='point')why=inOrder(r.k,r.k==='main'?'ord':undefined);
+ if(r.type==='second')why=t&&t.id===r.moId&&t.stage==='second'?'':'There is no motion waiting for a seconder.';
+ return {id:r.id,type:r.type,k:r.k||'',kn:r.k==='main'?'Main motion':(B[r.k]&&B[r.k].n)||'',text:r.text||'',name:r.name||'',status:chkStatus(r.uid),why,at:r.at,urgent:PK.includes(r.k)};});}
+const reqLabel=r=>r.type==='speak'?'Asks to speak':r.type==='second'?'Seconds the motion':r.type==='point'?r.kn:'Wishes to move: '+r.kn;
+function reqHTML(){const L=reqView();if(!L.length)return '';
+ return `<div class="reqbox"><div class="ih" style="margin:0 0 4px"><h3>Requests from members (${L.length})</h3><span class="hint" style="margin:0">The chair can act on these from their screen too.</span></div>${L.map(r=>`<div class="req ${r.urgent?'urgent':''}"><div><div class="rk">${esc(reqLabel(r))}</div><b>${esc(r.name)}</b>${r.status!=='confirmed'?` <span class="flag">${r.status==='pending'?'not confirmed yet':r.status==='rejected'?'not confirmed':'not in the room'}</span>`:''}${r.text?`<div class="mtext" style="font-size:16px;margin:2px 0">${esc(r.text)}</div>`:''}${r.why?`<div class="flag">Out of order: ${esc(r.why)}</div>`:''}</div><div class="row">${r.why&&r.type!=='second'?`<button type="button" class="sm" data-act="reqdo" data-op="ruleout" data-id="${esc(r.id)}">Rule out of order</button>`:r.why?'':`<button type="button" class="sm pri" data-act="reqdo" data-op="accept" data-id="${esc(r.id)}">${r.type==='speak'?'Add to speakers':r.type==='second'?'Accept seconder':'Recognize'}</button>`}<button type="button" class="sm" data-act="reqdo" data-op="clear" data-id="${esc(r.id)}">Clear</button></div></div>`).join('')}</div>`;}
+function delReq(id){REQ=REQ.filter(x=>x.id!==id);if(SY)SY.del('requests/'+id).catch?.(()=>{});}
+// Carries out an action from the chair's screen (or the secretary's request buttons).
+// It's skipped if the floor has changed since the chair tapped it.
+function doCmd(c){
+ const m=M(),t=top();
+ const okTop=()=>{if(c.moId&&(!t||t.id!==c.moId)){toast("Chair's action skipped: the floor had already changed");return false}return true};
+ switch(c.act){
+  case 'req':{const r=REQ.find(x=>x.id===c.id);if(!r)return;
+   if(c.op==='clear'){delReq(r.id);render();return}
+   if(c.op==='ruleout'){act(()=>{ev('Ruled out of order: '+(r.k==='main'?'main motion':B[r.k]?B[r.k].n:'request'),(inOrder(r.k)||'')+' Raised by '+r.name+'.');m.lastRuling='Ruled '+(r.k==='main'?'a main motion':B[r.k]?B[r.k].n.toLowerCase():'a request')+' out of order'});delReq(r.id);render();return}
+   if(r.type==='speak'){act(()=>addSpeaker(r.name));delReq(r.id);render();return}
+   if(r.type==='second'){if(t&&t.id===r.moId&&t.stage==='second'&&r.name!==t.mover)act(()=>{t.seconder=r.name;t.stage=stageFor(t)});delReq(r.id);render();return}
+   const why=inOrder(r.k,r.k==='main'?'ord':undefined);if(why){toast('Not in order: '+why);return}
+   const F={'#f-text':r.text||'','#f-mover':r.name||'','#f-type':'ord','#f-scope':'one','#f-mins':'30'};
+   if(r.k==='amend'&&!F['#f-text']&&t)F['#f-text']=t.text;
+   const ci=curItem(),dr={};if(r.k==='main'&&ci&&ci.type==='agenda'&&!m.agendaAdopted&&/agenda/i.test(r.text)&&/approv|adopt/i.test(r.text))dr.agAdopt=1;
+   act(()=>{const mo=makeMotion(r.k,id=>F[id]||'',dr);if(mo&&mo.k==='withdraw')mo.mover=r.name;});delReq(r.id);render();return}
+  case 'spknext':act(spkNext);return;
+  case 'spkadd':act(()=>addSpeaker(String(c.name||'').trim()));return;
+  case 'spkdel':act(()=>{const it=curItem();if(it&&it.spk[c.i]===c.name)it.spk.splice(c.i,1)});return;
+  case 'tovote':if(okTop()&&['debate','consent'].includes(t.stage))act(()=>{t.stage='vote'});return;
+  case 'backdebate':if(okTop()&&t.stage==='vote'&&!t.closed&&debatable(t))act(()=>{t.stage='debate';vpReset(t)});return;
+  case 'nosecond':if(okTop()&&t.stage==='second')act(()=>{m.stack.pop();ev('Motion died for lack of a seconder',t.text||tname(t));settle()});return;
+  case 'rule':if(okTop()&&t.stage==='ruling')act(()=>{m.stack.pop();const r=tname(t)+(t.text?' ('+t.text+')':'')+': '+c.x;ev(r,t.mover?'Raised by '+t.mover+'.':'');m.lastRuling=r;settle()});return;
+  case 'ordersvote':if(okTop()&&t.k==='orders')act(()=>{t.thrOverride='2/3';t.stage='vote'});return;
+  case 'answered':if(okTop()&&t.stage==='answer')act(()=>{m.stack.pop();ev(tname(t)+(t.text?': '+t.text:''),'Answered by the chair.');settle()});return;
+  case 'record':if(okTop()&&t.stage==='vote')record();return;
+  case 'uc':if(okTop()&&['vote','consent'].includes(t.stage))record('uc');return;
+  case 'next':if(m.cur===c.cur&&!m.stack.length&&m.started&&!m.adjourned)act(nextItem);return;
+  case 'callorder':callOrder();return;
+  case 'declareadj':if(m.started&&!m.adjourned&&!m.stack.length)act(()=>adjournNow(remMin()!=null&&remMin()<=0?'Time limit reached (§8.4.1).':'All business completed.'));return;
+  case 'resume':if(m.recess)act(()=>{ev('Meeting resumed after recess');m.recess=''});return;
+ }}
+// Starts listening for check-ins, requests and the chair's actions. On a new device, it first
+// loads the Directors and meeting from the online backup.
+function startLive(){if(liveOn||!canShare())return;liveOn=true;
+ if(S.fresh){SY.get('backup/state').then(d=>{const st=SY.unpack(d);if(st&&st.m&&S.fresh){S=st;delete S.fresh;persist();render();toast('Loaded your Directors and meeting from the online backup')}}).catch(()=>{}).finally(()=>{liveOn=false;delete S.fresh;startLive()});return;}
+ const err=e=>{liveErr=(e&&e.code)||'error';renderLive()};
+ SY.onCol('checkins',list=>{const mid=M().meetingId;CHK=list.filter(c=>c.mid===mid).map(c=>({...c,uid:c.uid||c.id}));list.filter(c=>c.mid!==mid).forEach(c=>SY.del('checkins/'+c.id));renderLive();schedulePublish()},null,err);
+ SY.onCol('requests',list=>{const mid=M().meetingId;REQ=list.filter(r=>r.mid===mid);list.filter(r=>r.mid!==mid).forEach(r=>SY.del('requests/'+r.id));
+  const t=top();REQ.filter(r=>r.type==='second').forEach(r=>{if(!t||t.id!==r.moId||t.stage!=='second')delReq(r.id);else if(canVoteUid(r.uid)&&r.name!==t.mover)doCmd({act:'req',op:'accept',id:r.id});});
+  renderLive();schedulePublish()},null,err);
+ SY.onCol('commands',list=>{list.sort((a,b)=>(a.at||0)-(b.at||0)).forEach(c=>{if(DONE.has(c.id))return;DONE.add(c.id);SY.del('commands/'+c.id);if(Date.now()-(c.at||0)>15*60000)return;try{doCmd(c)}catch(e){showErr('chair action',e)}publish(true);})},null,err);
+ publish(true);}
+function scriptOf(html){const d=document.createElement('div');d.innerHTML=html||'';const el=d.querySelector('.script');return el?el.textContent.replace(/\s+/g,' ').trim():''}
+function lastResult(pub){const m=M();for(let i=m.log.length-1;i>=0;i--){const l=m.log[i];if(l.kind==='motion'||l.kind==='proc'){if(pub&&l.cam)return null;return {title:l.title,text:l.text||'',res:l.res,y:!!l.y,sub:l.sub||'',t:l.t,item:l.item}}}return null}
+function voteInfo(t){const p=pass(t),P=vPrompts(t);vpEnsure(t);
+ const needT=p.thr==='appeal'?'The chair is upheld unless more vote to overrule than to uphold':p.base==='cast'?`Needs ${p.need} in favour against ${p.n} opposed`:`Needs ${p.need} in favour out of ${p.X} ${BASE[p.base]}`;
+ return {question:scriptOf(votePanel(t)),prompts:P.map(x=>({label:x.label,script:x.script,val:+t.vp[x.g][x.f]||0})),step:t.vstep,a:p.a,n:p.n,ab:p.ab,ok:p.ok,verdict:verdictWords(t,p.ok),need:needT,rule:ruleLabel(t),counted:p.a+p.n+p.ab>0,closed:!!t.closed,debatable:debatable(t)};}
+function floorView(){return [...M().stack].reverse().map(mo=>{const b=B[mo.k];return {id:mo.id,k:mo.k,cls:mo.k==='main'?'Main motion':b.c==='priv'?'Privileged':b.c==='sub'?'Subsidiary':b.c==='inc'?'Incidental':'Bring back',title:tname(mo),text:mo.text||'',mover:mo.mover||'',seconder:mo.seconder||'',rule:ruleLabel(mo),debatable:debatable(mo),closed:!!mo.closed,stage:mo.stage,limit:mo.limit||''}})}
+function baseView(){const m=M(),it=curItem()||{},ed=endDate();
+ return {v:1,now:Date.now(),mid:m.meetingId,title:m.title,date:m.date,format:m.format,body:m.body,started:m.started,startedAt:m.startedAt,itemAt:m.itemAt,adjourned:m.adjourned,recess:m.recess,camera:!!m.camera,endAt:ed?ed.getTime():0,end:m.end,
+  quorum:{met:qmet(),count:qCounted(),need:qNeed(),vp:vp()},chair:nameOf(m.chair),agenda:m.agenda.map(x=>({t:x.t||ITYPES[x.type],type:x.type,done:!!x.done})),cur:m.cur,item:{t:it.t||ITYPES[it.type]||'',type:it.type||'',kind:ITYPES[it.type]||'',mins:+it.mins||0}};}
+function speakersView(){const it=curItem()||{};return {cur:it.cur?{name:it.cur.name,pos:posOf(it.cur.name),t0:it.cur.t0}:null,queue:(it.spk||[]).slice()}}
+// What the chair's screen shows.
+function chairView(){const m=M(),t=top(),it=curItem(),V=baseView();
+ let isc='';try{isc=it?(m.adjourned?'There being no further business, this meeting is adjourned.':scriptOf(typeBody(it))):''}catch(e){}
+ V.item.script=isc;V.floor=floorView();V.stageScript=t?scriptOf(stage(t)):'';V.vote=t&&t.stage==='vote'?voteInfo(t):null;
+ V.speakers=speakersView();V.requests=reqView();V.lastRuling=m.lastRuling||'';V.lastResult=lastResult(false);
+ V.can={next:!!(m.agenda[m.cur+1]&&m.started&&!m.adjourned&&!m.stack.length),call:!m.started&&it&&it.type==='order'&&qmet(),adjourn:!!(m.started&&!m.adjourned&&!m.stack.length&&it&&it.type==='adjourn'),resume:!!m.recess};
+ V.nextT=m.agenda[m.cur+1]?(m.agenda[m.cur+1].t||ITYPES[m.agenda[m.cur+1].type]):'';
+ V.menu=GROUPS.flatMap(([g,sub,ks])=>ks.map(k=>{const b=B[k];return {g,k,n:k==='main'?'Main motion':b.n,why:inOrder(k),meta:k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority or tie upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[b.thr]].join(' · '),h:k==='main'?'New business. Only one main motion at a time.':b.h}}));
+ return V;}
+// What members and the public screen see. Nothing from an in-camera session.
+function publicView(){const m=M(),V=baseView(),t=top();
+ V.people={};CHK.forEach(c=>V.people[c.uid]=chkStatus(c.uid));
+ V.roster=S.roster.map(p=>({n:p.name,pos:p.pos,exec:p.kind==='exec'}));
+ V.mk=MK.concat(PK).map(k=>({k,n:k==='main'?'Main motion':B[k].n,why:inOrder(k,k==='main'?'ord':undefined),point:PK.includes(k)}));
+ if(m.camera){V.floor=[];V.vote=null;V.speakers=null;V.lastResult=null;return V}
+ V.floor=floorView().map(f=>({id:f.id,k:f.k,cls:f.cls,title:f.title,text:f.text,mover:f.mover,seconder:f.seconder,rule:f.rule,stage:f.stage}));
+ V.vote=t&&t.stage==='vote'?(()=>{const v=voteInfo(t);return {prompts:v.prompts,step:v.step,a:v.a,n:v.n,ab:v.ab,need:v.need,rule:v.rule,question:v.question}})():null;
+ V.speakers=speakersView();V.lastResult=lastResult(true);return V;}
+// Sends the latest views shortly after each change, and a backup every few seconds at most.
+function schedulePublish(){if(!canShare())return;clearTimeout(pubT);pubT=setTimeout(()=>publish(),250);if(!bakT)bakT=setTimeout(()=>{bakT=null;backup()},4000);}
+function publish(force){if(!canShare())return;try{
+ const put=(k,o)=>{const j=JSON.stringify({...o,now:0});if(!force&&lastPub[k]===j)return;lastPub[k]=j;SY.set('live/'+k,SY.pack(o)).catch(e=>console.warn('[GSU] publish',e));};
+ put('chair',chairView());put('public',publicView());}catch(e){console.error('[GSU] publish',e)}}
+// The online backup leaves out everything recorded in camera.
+function stripCam(st){const c=JSON.parse(JSON.stringify(st)),m=c.m;(m.agenda||[]).forEach(it=>{delete it.camNotes;it.talks=(it.talks||[]).filter(x=>!x.cam);if(it.cur&&it.cur.cam)it.cur=null});m.actions=(m.actions||[]).filter(x=>!x.cam);m.log=(m.log||[]).filter(x=>!x.cam);if(m.minEdit)delete m.minEdit.cam;if(m.minBase)delete m.minBase.cam;if(m.camera){m.stack=[];m.lastRuling=null;}return c;}
+function backup(){if(!canShare()||S.fresh)return;try{SY.set('backup/state',{...SY.pack(stripCam(S)),title:M().title,date:M().date})}catch(e){}}
+function linkBase(){return location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'')}
+// The Sharing panel: links for members, the public screen and the chair.
+function linksSheet(){const b=linkBase(),t=SY&&SY.mode==='sim'?'?test=1':'';
+ const mode=!SY||SY.mode==='solo'?'<div class="ruling bad"><b>Live sharing isn\'t set up.</b> This desk works on this device only. See SETUP.md to connect Firebase, or add <code>?test=1</code> to the address to try it with several tabs.</div>':SY.mode==='sim'?'<div class="ruling"><b>Test mode.</b> Tabs on this computer share the meeting. Nothing goes online. Passwords are “test”.</div>':`<div class="ruling"><b>${navigator.onLine?'Live: connected.':'Offline.'}</b> ${navigator.onLine?'Signed in as '+esc(SY.role)+'.':'Everything is saved on this device and will sync when the connection is back.'}${liveErr?' <b>Sharing error ('+esc(liveErr)+'): check the security rules and logins in SETUP.md.</b>':''}</div>`;
+ const L=[['Members join here',b+'join.html'+t],['Public screen (projector or screen-share)',b+'screen.html'+t],["Chair's screen",b+'chair.html'+t]];
+ openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div></div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
+// Sign-in screen for the secretary's desk.
+function gateHTML(){const sim=SY.mode==='sim';return `<form class="sheet" id="gateform"><h2>Secretary sign-in</h2><p class="hint">This is the secretary's desk for running the meeting.<br>Members: <a href="join.html">join the meeting here</a>. Chair: <a href="chair.html">open the chair's screen</a>.</p>${sim?'<div class="ruling">Test mode: the password is “test”.</div>':''}${SY.role==='chair'?'<div class="ruling bad">This device is signed in as the chair. Sign in as the secretary or admin to use the desk.</div>':''}<label class="fld">Sign in as<select id="g-role"><option value="secretary">Secretary</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="g-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="g-pw" type="password" autocomplete="current-password" required></label><div class="row"><button class="pri" type="submit">Sign in</button><button type="button" data-act="gateoffline">Work offline on this device</button></div><p class="warn" id="g-err">${SY.error?'Couldn\'t reach the sharing service. You can still work offline on this device.':''}</p></form>`;}
+function renderGate(){const g=$('#gate');if(!g)return;const show=SY&&SY.mode!=='solo'&&!isSecRole();g.hidden=!show;if(!show){g.innerHTML='';return}
+ if(!SY.authReady&&!SY.error){if(!g.querySelector('.connecting'))g.innerHTML='<div class="sheet connecting"><h2>Connecting…</h2><p class="hint">Checking your sign-in.</p><button type="button" data-act="gateoffline">Work offline on this device</button></div>';return}
+ if(!g.querySelector('#gateform'))g.innerHTML=gateHTML();}
+// Updates the Live chip, the check-ins and the requests without redrawing the whole page.
+function renderLive(){const lc=$('#livechip');if(!lc)return;
+ lc.innerHTML=!SY||SY.mode==='solo'?'<b>Not shared</b>this device only':SY.mode==='sim'?'<b>Test mode</b>links':canShare()?(liveErr?'<b>Sharing error</b>tap for details':navigator.onLine?'<b>Live</b>links':'<b>Offline</b>saving here'):'<b>Offline</b>not signed in';
+ lc.className=canShare()&&(SY.mode==='sim'||navigator.onLine)&&!liveErr?'':'no';
+ const n=pendingChk().length,cc=$('#chkchip');if(cc){cc.hidden=!n;cc.className='no';cc.innerHTML=`<b>${n} to confirm</b>checked in on the app`;}
+ const rb=$('#reqbox');if(rb)rb.innerHTML=reqHTML();
+ document.querySelectorAll('.chkslot').forEach(x=>{if(!x.contains(document.activeElement))x.innerHTML=chkHTML()});}
+if(SY)SY.onAuth(()=>{renderGate();renderLive();if(canShare())startLive();});
+window.addEventListener('online',()=>{renderLive();publish(true)},SIG);window.addEventListener('offline',renderLive,SIG);
+
+// ---------- events ----------
+function goItem(i){const m=M();if(i<0||i>=m.agenda.length)return;act(()=>{m.cur=i;m.itemAt=Date.now()});}
+document.addEventListener('click',e=>{try{onClick(e)}catch(err){showErr('click',err)}},SIG);
+// Every button on the secretary's pages, found by its data-act name.
+function onClick(e){
+ const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+ const a=b.dataset.act,m=M(),mo=top();
+ const go={
+  noop(){},
+  reqdo(){doCmd({act:'req',op:b.dataset.op,id:b.dataset.id})},
+  chkok(){confirmChk(b.dataset.uid)},
+  chkno(){const c=CHK.find(x=>x.uid===b.dataset.uid);act(()=>{m.rejected[b.dataset.uid]=c?c.at:1;delete m.confirm[b.dataset.uid]})},
+  links(){linksSheet()},
+  copylink(){navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('Link copied')).catch(()=>toast('Copy blocked: select the link instead'))},
+  signout(){closeSheet();liveOn=false;SY&&SY.signOut()},
+  gateoffline(){offlineOK=true;renderGate();renderLive()},
+  restorebak(){SY.get('backup/state').then(d=>{const st=SY.unpack(d);if(!st||!st.m)return toast('No backup found');if(!confirm('Replace this device\'s meeting with the online backup of “'+st.m.title+'” ('+st.m.date+')? Undo can bring this one back.'))return;closeSheet();act(()=>{S=st});toast('Restored from backup')}).catch(e=>toast('Couldn\'t read the backup: '+(e.code||e.message)))},
+  docview(){viewDoc(b.dataset.id)},
+  docdel(){act(()=>{const it=M().agenda.find(x=>x.id===b.dataset.item);if(it)it.docs.splice(+b.dataset.j,1)})},
+  agpdf(){downloadAgenda(b)},
+  agdmv(){const d=agDraft(),i=+b.dataset.i,j=i+ +b.dataset.d;act(()=>{const x=d[i];d[i]=d[j];d[j]=x})},
+  agddel(){act(()=>agDraft().splice(+b.dataset.i,1))},
+  agdadd(){const t=$('#agd-t').value.trim();if(!t)return toast('Type the new item first');const ty=$('#agd-type').value;act(()=>{const d=agDraft();const ai=d.findIndex(x=>x.type==='adjourn');const pos=ai>=0?(d[ai-1]&&d[ai-1].type==='other'?ai-1:ai):d.length;d.splice(pos,0,{id:nid(),t,type:ty})})},
+  agdreset(){act(()=>{M().agDraft=null})},
+  agamendmotion(){const ch=agDiff();if(!ch.length)return;openForm('amend',{text:'That the agenda be approved as amended: '+ch.join('; ')+'.',agApply:1})},
+  agamend(){act(()=>{M().agDraft=null});openSheet(agSheet(),'ag')},
+  agmotion(){const ch=agDiff();if(!ch.length)return;const pre=b.dataset.k==='pre';closeSheet();openForm('main',{tid:pre?'ord':'agchg',text:pre?'That the agenda be approved as amended: '+ch.join('; ')+'.':'That the agenda be amended to '+ch.join('; ')+'.',agApply:1,agAdopt:pre?1:0})},
+  step(){act(()=>{m.step=+b.dataset.s});scrollTo(0,0)},
+  openmeeting(){act(()=>{m.prepared=true;if(!m.started){const oi=m.agenda.findIndex(x=>x.type==='order');m.cur=oi>=0?oi:0}});location.hash='#run';scrollTo(0,0)},
+  addchair(){const n=$('#s-chairnew').value.trim();if(!n)return;act(()=>{const id=nid();m.extra.push({id,name:n,pos:'Chair',kind:'nonvoting'});m.chair=id})},
+  stdagenda(){act(()=>{m.agDraft=null;m.agenda=stdAgenda();m.cur=0})},
+  errx(){$('#errbar').hidden=true},
+  new(){const inMenu=b.closest('#menu');if(inMenu&&b.classList.contains('sel'))return closeSheet();openForm(b.dataset.k,null,inMenu?b:null)},
+  premotion(){openForm('main',{tid:b.dataset.tid,text:b.dataset.text||'',forItem:b.dataset.for,agAdopt:b.dataset.adopt?1:0,itemMain:b.dataset.itemmain?1:0})},
+  close(){closeSheet()},
+  attsheet(){openAtt()},
+  addperson(){openPerson()},
+  undo(){if(hist.length){S=JSON.parse(hist.pop());persist();render();toast('Undone')}},
+  goto(){goItem(+b.dataset.i)},
+  next(){act(nextItem)},
+  att(){const id=b.dataset.id,st=b.dataset.st;act(()=>{const prev=A(id),was=isIn(id);m.att[id]={...prev,st,left:st==='present'||st==='proxy'?prev.left:''};if(m.started&&!was&&isIn(id)){m.att[id].arr=now();ev(nameOf(id)+(st==='proxy'?' represented by proxy '+(prev.proxy||''):' arrived'))}if(m.started&&was&&!isIn(id))ev(nameOf(id)+' marked '+st)});},
+  left(){act(()=>{m.att[b.dataset.id].left=now();ev(nameOf(b.dataset.id)+' left the meeting');if(!qmet())toast('Quorum lost')})},
+  back(){act(()=>{m.att[b.dataset.id].left='';ev(nameOf(b.dataset.id)+' returned')})},
+  xleft(){act(()=>{const x=m.extra.find(x=>x.id===b.dataset.id);if(x){x.left=now();ev(x.name+' left the meeting')}})},
+  xdel(){act(()=>{m.extra=m.extra.filter(x=>x.id!==b.dataset.id)})},
+  hc(){act(()=>{m.headcount=Math.max(0,(+m.headcount||0)+ +b.dataset.d)})},
+  callorder(){callOrder()},
+  dismisspo(){act(()=>{m.postOrder=false})},
+  noquorum(){act(()=>{ev('Quorum not achieved','Meeting to be rescheduled 24 hours to 7 days later (§9.2.1).');m.started=m.started||now();m.adjourned=now();m.unfinished='All agenda items (no quorum)'})},
+  putfloor(){const it=curItem();act(()=>{const mo={id:nid(),k:'main',tid:it.tid,text:it.text,mover:it.mover,seconder:it.seconder,v:{a:0,n:0,ab:0,cv:''},forItem:it.id,itemMain:1};if(tp(mo).ratify){const nm=(it.pname||'').trim()||((it.text||'').match(/^that\s+(.+?)\s+be\s+ratified/i)||[])[1]||'New Director';const ps=(it.ppos||'').trim()||((it.text||'').match(/ratified as (?:the |an? )?(.+?)\.?$/i)||[])[1]||'Elected Director';const ex=m.extra.find(x=>x.name.toLowerCase()===nm.toLowerCase());mo.rat={name:nm,pos:ps,kind:it.pkind,extraId:ex?.id}}mo.stage=stageFor(mo);m.stack.push(mo);it.moved=true;m.lastRuling=null})},
+  seconded(){const n=$('#secName').value.trim(),mv=$('#movName')?.value.trim();act(()=>{if(mv)mo.mover=mv;mo.seconder=n||'a member';mo.stage=stageFor(mo)})},
+  nosecond(){act(()=>{m.stack.pop();ev('Motion died for lack of a seconder',mo.text||tname(mo));settle()})},
+  tovote(){act(()=>{mo.stage='vote'})},
+  backdebate(){act(()=>{mo.stage='debate';vpReset(mo)});toast('Back to debate')},
+  rule(){act(()=>{m.stack.pop();const r=tname(mo)+(mo.text?' ('+mo.text+')':'')+': '+b.dataset.x;ev(r,mo.mover?'Raised by '+mo.mover+'.':'');m.lastRuling=r;settle()})},
+  ruleout(){act(()=>{const k=b.dataset.k;ev('Ruled out of order: '+(k==='main'?'main motion':B[k].n),inOrder(k));m.lastRuling='Ruled '+(k==='main'?'a main motion':B[k].n.toLowerCase())+' out of order'});closeSheet()},
+  ordersvote(){act(()=>{mo.thrOverride='2/3';mo.stage='vote'})},
+  answered(){act(()=>{m.stack.pop();ev(tname(mo)+(mo.text?': '+mo.text:''),'Answered by the chair.');settle()})},
+  record(){record()},
+  uc(){record('uc')},
+  division(){act(()=>{vpReset(mo);ev('Division called on '+tname(mo).toLowerCase(),'Vote retaken as a count.')});toast('Retake it as a counted vote')},
+  vpgo(){if(e.target.closest('input,button'))return;act(()=>{mo.vstep=+b.dataset.i})},
+  vpnext(){act(()=>{mo.vstep++});setTimeout(()=>{const P=vPrompts(top()),p=P[top().vstep];const el=p&&$('#vp-'+p.g+'-'+p.f);el&&el.focus()},0)},
+  vpstep(){const g=b.dataset.g,f=b.dataset.f;vpEnsure(mo);mo.vp[g][f]=Math.max(0,(+mo.vp[g][f]||0)+ +b.dataset.d);$('#vp-'+g+'-'+f).value=mo.vp[g][f];vpSum(mo);persist();renderRes()},
+  vstep(){const f=b.dataset.f;mo.v[f]=Math.max(0,(+mo.v[f]||0)+ +b.dataset.d);$('#v-'+f).value=mo.v[f];persist();renderRes()},
+  unexcuse(){act(()=>{mo.excused=(mo.excused||[]).filter(x=>x!==b.dataset.id)})},
+  resume(){act(()=>{ev('Meeting resumed after recess');m.recess=''})},
+  declareadj(){act(()=>adjournNow(remMin()!=null&&remMin()<=0?'Time limit reached (§8.4.1).':'All business completed.'))},
+  spkadd(){const n=$('#spk-in').value.trim();if(!n)return;act(()=>addSpeaker(n))},
+  spknext(){act(spkNext)},
+  takeup(){act(()=>{const it=m[b.dataset.s].splice(+b.dataset.i,1)[0];if(it){it.stage=it.seconder?'debate':'second';it.closed=false;it.v={a:0,n:0,ab:0,cv:''};m.stack.push(it);ev('Taken up: '+(it.text||tname(it)),b.dataset.s==='postponed'?'Postponed motion brought back.':'Referred motion brought back.')}})},
+  unmove(){act(()=>{const it=curItem();it.moved=false;it.done=false})},
+  spkdel(){act(()=>curItem().spk.splice(+b.dataset.i,1))},
+  addexecs(){act(()=>{const it=curItem();const ex=S.roster.filter(p=>p.kind==='exec'&&isIn(p.id)).map(p=>p.name).filter(n=>!it.spk.includes(n)&&!(it.cur&&it.cur.name===n)&&!(it.talks||[]).some(t=>t.name===n));it.spk.push(...ex);})},
+  qadd(){const q=$('#q-text').value.trim();if(!q)return toast('Type the question first');const f=$('#q-from').value.trim();act(()=>{const c=curItem().cur;if(c){(c.qs=c.qs||[]).push({from:f,q,a:''})}})},
+  qdel(){act(()=>{const it=curItem(),p=b.dataset.p,arr=p==='cur'?it.cur.qs:it.talks[+p.slice(1)].qs;arr.splice(+b.dataset.j,1)})},
+  talkdel(){act(()=>curItem().talks.splice(+b.dataset.i,1))},
+  aidel(){act(()=>m.actions.splice(+b.dataset.i,1))},
+  addai(){const who=$('#ai-who').value.trim(),what=$('#ai-what').value.trim();if(!what)return toast('Say what needs doing');act(()=>m.actions.push({who:who||'Unassigned',what,when:$('#ai-when').value.trim(),item:m.cur,cam:m.camera}));toast('Action item added: see the list above')},
+  minview(){act(()=>{m.minView=b.dataset.v})},
+  minpdf(){runSave(b,()=>minutesPdf(currentMinutes()),'GSU '+m.title+' Minutes '+m.date+'.pdf','application/pdf','Minutes PDF saved')},
+  minreset(){act(()=>{if(m.minEdit)delete m.minEdit[minKey()]})},
+  copymin(){navigator.clipboard?.writeText(currentMinutes()).then(()=>toast('Minutes copied')).catch(()=>toast('Copy blocked by the browser: select the text instead'))},
+  parse(){const items=parseAgenda($('#s-paste').value);if(!items.length)return toast('Nothing to read');act(()=>{m.agDraft=null;m.agenda=items;m.cur=0});toast(items.length+' agenda items')},
+  agadd(){act(()=>(m.agDraft=null,m.agenda).push(blankItem({t:'New item'})))},
+  agdel(){act(()=>{m.agDraft=null;m.agenda.splice(+b.dataset.i,1);m.cur=Math.min(m.cur,Math.max(0,m.agenda.length-1))})},
+  agmv(){const i=+b.dataset.i,j=i+ +b.dataset.d;act(()=>{m.agDraft=null;const x=m.agenda[i];m.agenda[i]=m.agenda[j];m.agenda[j]=x})},
+  roadd(){act(()=>S.roster.push({id:nid(),name:'New Director',pos:'',kind:'elected'}))},
+  rodel(){const p=S.roster[+b.dataset.i];act(()=>{S.roster.splice(+b.dataset.i,1);delete m.att[p.id]});toast('Removed '+p.name+'. Undo to restore.')},
+  roexport(){navigator.clipboard?.writeText(S.roster.map(p=>p.name+' | '+p.pos+' | '+(p.kind==='exec'?'Executive':'Elected')).join('\n')).then(()=>toast('List copied')).catch(()=>toast('Copy blocked'))},
+  roimport(){openSheet(`<h2 id="sh">Paste a Directors list</h2><p class="hint">One per line: Name | Position | Executive or Elected. This replaces the current list.</p><textarea id="imp" rows="10" autofocus></textarea><div class="row" style="margin-top:10px"><button class="pri" type="submit">Replace list</button><button type="button" data-act="close">Cancel</button></div>`,'import')},
+  tyadd(){act(()=>S.types.push({id:nid(),name:'New motion type',thr:'maj',base:'cast',ref:'',notice:''}))},
+  tyreset(){act(()=>S.types=DEFTYPES())},
+  newmeeting(){act(()=>{const ag=m.agenda.map(it=>blankItem({t:it.t,type:it.type,mins:it.mins,tid:it.tid}));const nm=newMeeting(ag,false);nm.title=m.title;nm.body=m.body;nm.loc=m.loc;nm.end=bod()?'20:00':m.end;nm.extra=m.extra.filter(x=>x.kind==='nonvoting');nm.chair=nm.extra.some(x=>x.id===m.chair)||S.roster.some(p=>p.id===m.chair)?m.chair:'';nm.tabled=m.tabled;nm.postponed=m.postponed;nm.referred=m.referred;nm.step=1;S.m=nm});setTimeout(gcDocs,0);location.hash='#setup';toast('New meeting: prepare it here')},
+ };
+ if(go[a])go[a]();
+ if(['goto','next','callorder','putfloor'].includes(a)){const c=$('#cur');if(c&&c.getBoundingClientRect().top<0)c.scrollIntoView({block:'start'});}
+}
+document.addEventListener('input',e=>{try{onInput(e)}catch(err){showErr('input',err)}},SIG);
+// Typing is saved straight away without redrawing the page, so nothing typed is lost.
+function onInput(e){
+ const el=e.target,m=M(),mo=top();
+ if(el.id&&el.id.startsWith('vp-')&&mo){const [,g,f]=el.id.split('-');vpEnsure(mo);mo.vp[g][f]=Math.max(0,+el.value||0);vpSum(mo);persist();renderRes();return}
+ if(el.id&&el.id.startsWith('v-')&&mo){const f=el.id.slice(2);mo.v[f]=f==='cv'?el.value:Math.max(0,+el.value||0);persist();renderRes();return}
+ if(el.dataset.spknotes){const it=curItem();if(it&&it.cur){it.cur.notes=el.value;persist()}return}
+ if(el.dataset.talknotes){const it=curItem();if(it&&it.talks[+el.dataset.talknotes]){it.talks[+el.dataset.talknotes].notes=el.value;persist()}return}
+ if(el.dataset.qans){const [p,j]=el.dataset.qans.split(':'),it=curItem();const arr=p==='cur'?it.cur&&it.cur.qs:it.talks[+p.slice(1)]&&it.talks[+p.slice(1)].qs;if(arr&&arr[+j]){arr[+j].a=el.value;persist()}return}
+ if(el.dataset.notes){const it=m.agenda.find(x=>x.id===el.dataset.notes);if(it){if(m.camera)it.camNotes=el.value;else it.notes=el.value;persist()}return}
+ if(el.id==='mined'){const k=minKey();m.minEdit=m.minEdit||{};m.minBase=m.minBase||{};if(typeof m.minEdit[k]!=='string')m.minBase[k]=minutesText();m.minEdit[k]=el.value;persist();return}
+ if(el.id==='s-land'){S.land=el.value;persist();return}
+ if(el.dataset.proxy){m.att[el.dataset.proxy].proxy=el.value;persist();return}
+}
+document.addEventListener('change',e=>{try{onChange(e)}catch(err){showErr('change',err)}},SIG);
+// Fields and dropdowns that change settings.
+function onChange(e){
+ const el=e.target,m=M(),mo=top();
+ if(el.type==='file'&&el.dataset.docs){handleUpload(el);return}
+ const soft=el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&['text','number','search','email',''].includes(el.type));
+ const act2=fn=>act(fn,soft);
+ if(el.id==='f-type')return typeChanged();
+ if(el.dataset.cardtid&&mo)return act(()=>{mo.tid=el.value});
+ if(el.dataset.chkpid!=null)return;
+ if(el.id==='hc')return act2(()=>m.headcount=Math.max(0,+el.value||0));
+ if(el.id==='m-chair')return act2(()=>m.chair=el.value);
+ if(el.id==='m-sec')return act2(()=>m.sec=el.value);
+ if(el.id==='excsel'&&el.value&&mo)return act2(()=>{mo.excused=(mo.excused||[]).concat(el.value)});
+ if(el.id==='inccam')return act2(()=>m.incCam=el.checked);
+ if(el.id==='s-title'){m.title=el.value;persist();$('#hsub').textContent=m.title;return}
+ const sMap={'s-format':'format','s-title':'title','s-body':'body','s-date':'date','s-loc':'loc','s-end':'end','s-start':'start','s-sum':'summerOv'};
+ if(sMap[el.id])return act2(()=>m[sMap[el.id]]=el.value);
+ if(el.dataset.ag){const i=+el.dataset.ag,f=el.dataset.f;return act2(()=>{m.agDraft=null;m.agenda[i][f]=el.type==='checkbox'?el.checked:el.value})}
+ if(el.dataset.reg){const id=el.dataset.reg;return act2(()=>{m.att[id]={...A(id),st:el.checked?'regrets':''}})}
+ if(el.dataset.ro){const i=+el.dataset.ro,f=el.dataset.f;return act2(()=>{S.roster[i][f]=el.value})}
+ if(el.dataset.ty){const i=+el.dataset.ty,f=el.dataset.f;return act2(()=>{S.types[i][f]=el.value})}
+ if(el.dataset.proxy)return act2(()=>{});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('on'))closeSheet()},SIG);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()},SIG);
+window.addEventListener('hashchange',()=>render(),SIG);
+document.addEventListener('pointerdown',()=>{pdown=true},{capture:true,...SIG});
+document.addEventListener('pointerup',()=>{pdown=false;setTimeout(()=>{if(pend){pend=false;const a=document.activeElement,id=a&&a.id;render();if(id&&document.getElementById(id)&&a.tagName!=='BUTTON')document.getElementById(id).focus({preventScroll:true})}},0)},{capture:true,...SIG});
+window.addEventListener('error',e=>showErr('page',e.error||e.message),SIG);
+render();
+}
+</script>
+</body>
+</html>

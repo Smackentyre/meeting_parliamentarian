@@ -1,0 +1,76 @@
+/* GSU Meeting Desk: shared look for the chair, member and public screens */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150c0e);--ink:light-dark(#1d1416,#f3eaeb);--mut:light-dark(#6a585b,#b8a5a8);--mar:#7a1d2e;--marT:light-dark(#7a1d2e,#ee8b9b);--gold:#d49b22;--goldT:light-dark(#8a5d00,#f0c25e);--pan:light-dark(#f8f2f3,#1f1215);--pan2:light-dark(#efe4e6,#2a181c);--line:light-dark(#e2d2d5,#3c262b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--marT)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button.pri{background:var(--mar);color:#fff;border-color:var(--mar);font-weight:600}
+button.pri:hover:not(:disabled){background:#5e1422}
+button.gold{background:var(--gold);border-color:var(--gold);color:#241500;font-weight:600}
+button.big{font-size:18px;padding:12px 20px;min-height:52px}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sending{opacity:.6;cursor:progress}
+input,select,textarea{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+textarea{width:100%;min-height:90px;resize:vertical}
+a{color:var(--marT)}
+header{background:var(--mar);color:#fff;padding:12px max(3vw,16px)}
+.hd{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.hd h1{font-size:clamp(22px,2.6vw,30px)}
+.hd .sub{font-size:14px;opacity:.9}
+.stat{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:#ffffff1a;border:1px solid #ffffff40;color:#fff;border-radius:8px;padding:6px 12px;font-size:14px;line-height:1.25}
+.pill b{display:block;font-size:15px}
+.pill.no{background:var(--gold);color:#241500;border-color:var(--gold)}
+header button{background:#ffffff1a;border-color:#ffffff40;color:#fff}
+.wrap{max-width:1400px;margin:0 auto;padding:18px max(3vw,16px) 48px}
+.panel{border:2px solid var(--mar);border-radius:14px;padding:18px;background:var(--bg)}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px}
+.kind{font-size:13px;color:var(--mut);display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.chip.g{border-color:var(--gold);color:var(--goldT)}
+.chip.m{background:var(--mar);color:#fff;border-color:var(--mar)}
+.hint{color:var(--mut);font-size:14px;margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>input{flex:1 1 160px}
+.banner{background:var(--gold);color:#241500;border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600;margin-bottom:12px}
+.banner.red{background:var(--mar);color:#fff}
+.mtext{font-family:Newsreader,Georgia,serif;font-size:22px;line-height:1.3;margin:6px 0 4px}
+.who{font-size:14px;color:var(--mut)}
+.timers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tbox{border-radius:12px;padding:10px 14px;background:var(--pan);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tbox span{font-size:13px;color:var(--mut)}
+.tbox b{font-family:Newsreader,Georgia,serif;font-size:26px;font-variant-numeric:tabular-nums;line-height:1}
+.tbox.over{background:var(--gold);color:#241500}.tbox.over span{color:#241500}
+.fld{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.fld input,.fld select,.fld textarea{width:100%}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--pan);padding:12px 16px}
+.card.top{border:2px solid var(--marT);background:var(--bg)}
+.under{margin:0 10px;border-top:0;border-radius:0 0 12px 12px;padding:8px 14px;background:var(--pan2)}
+.under .mtext{font-size:15px;font-family:inherit;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.verdict{font-family:Newsreader,Georgia,serif;font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1}
+.verdict.y{color:var(--marT)}.verdict.n{color:var(--mut)}
+.warn{color:var(--goldT);font-weight:600;font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.sheet{background:var(--bg);border-radius:14px;max-width:520px;width:100%;padding:22px;border-top:6px solid var(--mar);margin:8vh auto;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sheet h2{margin-bottom:8px}
+.vpr{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.vpr.cur{border:2px solid var(--gold);background:var(--pan)}
+.vpr b{font-family:Newsreader,Georgia,serif;font-size:24px;font-variant-numeric:tabular-nums}
+.vpr.done span{color:var(--mut)}
+.agl{list-style:none;margin:0;padding:0;font-size:15px}
+.agl li{display:grid;grid-template-columns:2em minmax(0,1fr);gap:6px;padding:5px 8px;border-left:4px solid var(--line)}
+.agl li.done{color:var(--mut);border-left-color:var(--marT)}
+.agl li.cur{border-left-color:var(--gold);background:var(--pan);font-weight:700}
+.req{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.req.urgent{background:light-dark(#fff6e0,#2c2008);margin:0 -10px;padding:10px;border-radius:8px}
+.rk{font-size:13px;font-weight:700;color:var(--goldT)}
+.req.urgent .rk{color:var(--marT)}
+.result{border-radius:10px;padding:12px 14px;background:var(--pan)}
+@media(max-width:520px){.panel{padding:14px}.mtext{font-size:19px}}

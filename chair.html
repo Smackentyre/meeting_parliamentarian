@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSU Meeting Desk · Chair</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:22px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px}
+.say{border-left:6px solid var(--gold);background:var(--pan);border-radius:0 12px 12px 0;padding:14px 18px}
+.say .lab{font-size:13px;font-weight:700;color:var(--goldT);text-transform:uppercase;letter-spacing:.04em}
+.say p{font-family:Newsreader,Georgia,serif;font-size:clamp(24px,2.8vw,34px);line-height:1.25;margin:4px 0 0}
+.say .q{font-size:clamp(17px,1.8vw,20px);color:var(--mut);margin-top:8px;font-family:Inter,sans-serif}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.spnow{border:2px solid var(--gold);border-radius:12px;padding:12px}
+.spnow b.n{font-size:22px;font-family:Newsreader,Georgia,serif}
+.q li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.q{list-style:none;margin:6px 0 0;padding:0}
+details.menu summary{cursor:pointer;font-weight:600}
+.mi{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mi.out{opacity:.6}
+.mi b{font-size:15px}
+.ruling{border-radius:10px;padding:10px 14px;background:var(--pan);font-size:15px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<!-- Header: meeting name, quorum, connection, sign out -->
+<header><div class="hd"><div><h1>Chair</h1><div class="sub" id="sub">GSU Meeting Desk</div></div><div class="stat"><span class="pill" id="qpill"></span><span class="pill" id="conn"></span><button type="button" id="outB" hidden>Sign out</button></div></div></header>
+<!-- Everything below the header is drawn by the script from the meeting the secretary shares -->
+<main class="wrap" id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<script>
+// GSU Meeting Desk: the chair's screen.
+// It shows what the secretary's desk shares (live/chair) and sends the chair's decisions back
+// as "commands". The secretary's device applies them, so the meeting record stays in one place.
+(()=>{
+const SY=window.GSUSync,$=s=>document.querySelector(s);
+// Makes text safe to put on the page.
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+// V = the latest view from the secretary; skew = clock difference with the secretary's device;
+// sending = taps waiting to be applied.
+let V=null,skew=0,lastAt=0,sending=new Set(),unsub=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
+const isChair=()=>SY.role==='chair'||SY.role==='admin';
+
+// Sign-in screen (chair or admin).
+function login(){
+ $('#outB').hidden=true;
+ if(SY.mode==='solo'){$('#app').innerHTML=`<div class="sheet"><h2>Not set up yet</h2><p>The chair's screen needs live sharing. See SETUP.md, or add <code>?test=1</code> to the address to try it in test mode.</p></div>`;return;}
+ $('#app').innerHTML=`<form class="sheet" id="lf"><h2>Chair sign-in</h2><p class="hint">Members: <a href="join.html">join the meeting here</a>.</p>${SY.mode==='sim'?'<p class="banner">Test mode: the password is “test”.</p>':''}<label class="fld">Sign in as<select id="lr"><option value="chair">Chair</option><option value="admin">Admin</option></select></label>${SY.mode==='firebase'?'<label class="fld">Email<input id="le-em" type="email" autocomplete="username" required></label>':''}<label class="fld">Password<input id="lp" type="password" required autocomplete="current-password"></label><button class="pri big" type="submit">Sign in</button><p class="warn" id="le">${SY.error?'Couldn\'t reach the sharing service. Check the internet connection.':''}</p></form>`;
+}
+document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDefault();$('#le').textContent='Signing in…';SY.signIn($('#lr').value,$('#lp').value,$('#le-em')?.value).then(()=>{const l=$('#le');if(l)l.textContent=''}).catch(x=>{$('#le').textContent=/wrong-password|invalid/.test(x.code||'')?'Wrong password.':(x.message||String(x))})});
+
+// Sends one of the chair's decisions to the secretary's device.
+function send(act,extra,btn){
+ if(btn){btn.classList.add('sending');btn.disabled=true;}
+ const key=act+':'+(extra&&(extra.id||extra.moId)||'');sending.add(key);
+ SY.add('commands',{act,...extra,at:Date.now(),by:SY.role}).catch(e=>{toast('Couldn\'t send: '+(e.code||e.message));sending.delete(key);render()});
+ setTimeout(()=>{if(sending.delete(key)){render();toast('No answer from the secretary\'s device yet. It will apply when it reconnects.')}},8000);
+}
+
+// Meeting time, time left before the limit, and time on this item.
+function timers(){
+ if(!V)return '';const now=Date.now()+skew,run=V.started&&!V.adjourned;
+ const el=run&&V.startedAt?(now-V.startedAt)/1000:0,ie=run&&V.itemAt?(now-V.itemAt)/1000:0,lim=V.item.mins*60,left=V.endAt?(V.endAt-now)/60000:null;
+ const lt=left==null?'No limit':left>0?(left>=60?Math.floor(left/60)+'h '+String(Math.floor(left%60)).padStart(2,'0')+'m':mmss(left*60))+' left':'Time is up';
+ return `<div class="tbox"><span>Meeting</span><b>${run?(el>=3600?Math.floor(el/3600)+':'+mmss(el%3600).padStart(5,'0'):mmss(el)):V.adjourned?'Ended':'Not started'}</b></div><div class="tbox ${run&&left!=null&&left<=10?'over':''}"><span>${V.end?'Ends by '+esc(V.end):'Time limit'}</span><b>${run?esc(lt):'—'}</b></div><div class="tbox ${lim&&ie>lim?'over':''}"><span>This item${lim?' · '+V.item.mins+' min':''}</span><b>${run?mmss(ie):'—'}</b></div>`;
+}
+function tick(){const t=$('#timers');if(t)t.innerHTML=timers();const s=$('#sptimer');if(s&&V&&V.speakers&&V.speakers.cur)s.textContent=mmss((Date.now()+skew-V.speakers.cur.t0)/1000);}
+setInterval(tick,1000);
+
+// The line for the chair to say now, in large type.
+function sayBox(){
+ const t=V.floor[0];
+ if(V.adjourned)return `<div class="say"><div class="lab">Say</div><p>“There being no further business, this meeting is adjourned.”</p></div>`;
+ if(V.recess)return `<div class="say"><div class="lab">In recess</div><p>${esc(V.recess)}</p></div>`;
+ if(V.vote){const p=V.vote.prompts[V.vote.step]||{};return `<div class="say"><div class="lab">Ask now</div><p>“${esc(p.script||'')}”</p><div class="q">${esc(V.vote.question)}</div></div>`;}
+ const s=t?V.stageScript:V.item.script;
+ return s?`<div class="say"><div class="lab">Say</div><p>${esc(s)}</p></div>`:'';
+}
+// The chair's buttons for each step of the motion on the floor.
+function stageButtons(t){
+ const S=x=>sending.has(x+':'+t.id)?'sending':'';
+ switch(t.stage){
+ case 'second':return `<p class="hint">Waiting for a seconder. The secretary records who seconds (members can also second from their phones).</p><div class="actions"><button class="${S('nosecond')}" data-c="nosecond">No seconder: motion dies</button></div>`;
+ case 'debate':return `<div class="actions"><button class="pri big ${S('tovote')}" data-c="tovote">Debate is over: put the question</button></div>`;
+ case 'ruling':if(t.k==='point')return `<div class="actions"><button class="pri big" data-c="rule" data-x="well taken">Point well taken</button><button class="big" data-c="rule" data-x="not well taken">Not well taken</button></div><p class="hint">After the ruling, any member can appeal it.</p>`;
+  if(t.k==='privilege')return `<div class="actions"><button class="pri big" data-c="rule" data-x="granted">Granted</button><button class="big" data-c="rule" data-x="not granted">Not granted</button></div>`;
+  return `<div class="actions"><button class="pri big" data-c="rule" data-x="agenda resumed">Return to the agenda</button><button class="big" data-c="ordersvote">Members want to continue (2/3rds vote)</button></div>`;
+ case 'answer':return `<div class="actions"><button class="pri big" data-c="answered">Answered</button></div>`;
+ case 'consent':return `<p class="hint">“Is there any objection?”</p><div class="actions"><button class="pri big" data-c="uc">No objection: withdrawn</button><button class="big" data-c="tovote">Someone objects: vote</button></div>`;
+ }
+ return '';
+}
+// The motion on the floor and anything under it.
+function floorHTML(){
+ if(!V.floor.length)return '';
+ const [t,...rest]=V.floor;
+ return `<section><h2 style="font-size:22px;margin-bottom:8px">On the floor</h2><div class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span><span class="chip">${t.debatable?'Debatable':'Not debatable'}</span>${t.closed?'<span class="chip m">Debate closed</span>':''}${t.limit?`<span class="chip">Limit: ${esc(t.limit)}</span>`:''}</div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&'Moved by '+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${stageButtons(t)}</div>${rest.map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}</section>`;
+}
+// The vote: each count as the secretary enters it, and the result so far.
+function voteHTML(){
+ const v=V.vote;if(!v)return '';const t=V.floor[0];
+ return `<section class="panel" style="border-color:var(--gold)"><div class="kind">Vote · ${esc(v.rule)}</div><h2 style="font-size:22px;margin:4px 0 10px">${esc(t.title)}</h2>${v.prompts.map((p,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(p.label)}</span><b>${p.val}</b></div>`).join('')}<p class="hint">The secretary enters each count; it appears here as it goes in.</p>${v.counted?`<div class="result"><div class="verdict ${v.ok?'y':'n'}">${esc(v.verdict)}</div><div style="margin-top:6px">${esc(v.need)}. ${v.a} for, ${v.n} against, ${v.ab} abstaining.</div></div>`:''}<div class="actions"><button class="pri big" data-c="record" ${v.counted?'':'disabled'}>Declare the result</button><button class="big" data-c="uc">Unanimous consent</button>${v.debatable&&!v.closed?'<button data-c="backdebate">Back to debate</button>':''}</div></section>`;
+}
+// The current agenda item, with call to order, next item, adjourn or resume when they apply.
+function itemHTML(){
+ const n=V.agenda.length;
+ const nav=[];
+ if(V.can.call)nav.push('<button class="pri big" data-c="callorder">Call the meeting to order</button>');
+ if(V.can.next)nav.push(`<button class="pri big" data-c="next" data-cur="${V.cur}">Next: ${esc(V.nextT)} →</button>`);
+ if(V.can.adjourn)nav.push('<button class="pri big" data-c="declareadj">Declare the meeting adjourned</button>');
+ if(V.can.resume)nav.push('<button class="pri big" data-c="resume">Resume the meeting</button>');
+ return `<section class="box"><div class="kind">Item ${V.cur+1} of ${n} · ${esc(V.item.kind)}${V.camera?' <span class="chip m">In camera</span>':''}</div><h2 style="font-size:clamp(24px,3vw,32px);margin:2px 0 6px">${esc(V.item.t)}</h2>${!V.started&&V.item.type==='order'&&!V.quorum.met?'<p class="warn">No quorum yet. The secretary is taking attendance.</p>':''}${nav.length?`<div class="actions">${nav.join('')}</div>`:''}${V.floor.length&&V.agenda[V.cur+1]?'<p class="hint">Next item is available once the floor is clear.</p>':''}</section>`;
+}
+// Requests from members' phones: recognize, rule out of order, or clear.
+function reqHTML(){
+ const L=V.requests||[];
+ return `<section class="box"><h3 style="font-size:20px">Requests ${L.length?'('+L.length+')':''}</h3>${L.length?L.map(r=>`<div class="req ${r.urgent?'urgent':''}"><div><div class="rk">${esc(r.type==='speak'?'Asks to speak':r.type==='second'?'Seconds the motion':r.type==='point'?r.kn:'Wishes to move: '+r.kn)}</div><b>${esc(r.name)}</b>${r.status!=='confirmed'?` <span class="warn">${r.status==='pending'?'not confirmed yet':r.status==='rejected'?'not confirmed':'not in the room'}</span>`:''}${r.text?`<div style="font-family:Newsreader,Georgia,serif;font-size:17px">${esc(r.text)}</div>`:''}${r.why?`<div class="warn">Out of order: ${esc(r.why)}</div>`:''}</div><div class="row">${r.why&&r.type!=='second'?`<button class="sm" data-c="req" data-op="ruleout" data-id="${esc(r.id)}">Rule out of order</button>`:r.why?'':`<button class="sm pri" data-c="req" data-op="accept" data-id="${esc(r.id)}">${r.type==='speak'?'Add to speakers':r.type==='second'?'Accept':'Recognize'}</button>`}<button class="sm" data-c="req" data-op="clear" data-id="${esc(r.id)}">Clear</button></div></div>`).join(''):'<p class="hint">Members who ask to speak, make a motion or raise a point on their phones appear here. Points come first.</p>'}</section>`;
+}
+// Speakers: who's speaking, the queue, and adding a name for a hand raised in the room.
+function spkHTML(){
+ const s=V.speakers||{cur:null,queue:[]};
+ return `<section class="box"><h3 style="font-size:20px">Speakers</h3>${s.cur?`<div class="spnow" style="margin-top:8px"><div class="kind">Speaking now</div><div class="row" style="justify-content:space-between"><span><b class="n">${esc(s.cur.name)}</b>${s.cur.pos?` <span class="hint">${esc(s.cur.pos)}</span>`:''}</span><b id="sptimer" style="font-variant-numeric:tabular-nums;font-size:20px">0:00</b></div></div>`:''}
+ ${s.queue.length?`<ol class="q">${s.queue.map((n,i)=>`<li><span>${i+1}. ${esc(n)}</span><button class="sm" data-c="spkdel" data-i="${i}" data-name="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></li>`).join('')}</ol>`:''}
+ <div class="actions">${s.cur||s.queue.length?`<button class="pri" data-c="spknext">${s.queue.length?(s.cur?'Next speaker: ':'Start: ')+esc(s.queue[0]):'Finished speaking'}</button>`:''}</div>
+ <form class="row" id="addsp" style="margin-top:10px"><input id="spn" placeholder="Hand up in the room? Add a name" aria-label="Speaker name"><button class="sm" type="submit">Add</button></form></section>`;
+}
+// Reference: every motion and point, and whether it's in order right now.
+function menuHTML(){
+ const M=V.menu||[];let g='';
+ return `<section class="box"><details class="menu"><summary>Motions &amp; points: what's in order right now</summary>${M.map(x=>{const h=x.g!==g?`<h3 style="font-size:17px;margin:12px 0 4px">${esc(x.g)}</h3>`:'';g=x.g;return h+`<div class="mi ${x.why?'out':''}"><b>${esc(x.n)}</b> <span class="hint">${esc(x.meta)}</span><div>${x.why?'<span class="warn">Out of order now:</span> '+esc(x.why):'<span style="color:var(--marT);font-weight:600">In order.</span> '+esc(x.h)}</div></div>`}).join('')}</details></section>`;
+}
+function agendaHTML(){return `<section class="box"><h3 style="font-size:20px;margin-bottom:6px">Agenda</h3><ol class="agl">${V.agenda.map((a,i)=>`<li class="${i===V.cur&&!V.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section>`;}
+// Redraws the whole screen.
+function render(){
+ if(!isChair())return login();
+ $('#outB').hidden=false;
+ const ae=document.activeElement,typed=ae&&ae.id==='spn'?ae.value:'';
+ if(!V){$('#app').innerHTML=`<div class="sheet"><h2>Waiting for the secretary</h2><p>No meeting has been shared yet. It appears here as soon as the secretary signs in on their desk.</p></div>`;return;}
+ $('#sub').textContent=V.title+' · '+new Date(V.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});
+ const q=$('#qpill');q.className='pill'+(V.quorum.met?'':' no');q.innerHTML=`<b>${V.quorum.met?'Quorum met':'No quorum'}</b>${V.quorum.vp} voting · ${V.quorum.need} needed`;
+ const lr=V.lastResult&&!V.floor.length?`<section class="result"><div class="kind">Last decision · ${esc(V.lastResult.t)}</div><div style="font-weight:700;font-size:18px">${esc(V.lastResult.res)}: ${esc(V.lastResult.title)}</div>${V.lastResult.text?`<div>${esc(V.lastResult.text)}</div>`:''}<div class="hint">${esc(V.lastResult.sub)}</div></section>`:'';
+ const ru=V.lastRuling&&!V.floor.length?`<div class="ruling"><b>Last ruling:</b> ${esc(V.lastRuling)}. A member may appeal it now.</div>`:'';
+ $('#app').innerHTML=`${V.camera?'<div class="banner red">In camera. Guests have left.</div>':''}<div class="grid"><div class="col"><div class="timers" id="timers">${timers()}</div>${sayBox()}${itemHTML()}${floorHTML()}${voteHTML()}${ru}${lr}</div><div class="col">${reqHTML()}${spkHTML()}${menuHTML()}${agendaHTML()}</div></div>`;
+ if(typed){const n=$('#spn');n.value=typed;n.focus();}
+ tick();
+}
+// Any button with data-c sends that decision to the secretary's device.
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-c]');if(!b||b.disabled)return;
+ const c=b.dataset.c,top=V&&V.floor[0],x={};
+ if(top)x.moId=top.id;
+ if(c==='req'){x.id=b.dataset.id;x.op=b.dataset.op;delete x.moId;}
+ if(c==='rule')x.x=b.dataset.x;
+ if(c==='next')x.cur=+b.dataset.cur;
+ if(c==='spkdel'){x.i=+b.dataset.i;x.name=b.dataset.name;}
+ send(c,x,b);
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='addsp')return;e.preventDefault();const n=$('#spn').value.trim();if(!n)return;$('#spn').value='';send('spkadd',{name:n});});
+$('#outB').addEventListener('click',()=>SY.signOut());
+// The connection chip in the header.
+function conn(){const c=$('#conn');c.className='pill'+(SY.mode==='sim'||navigator.onLine?'':' no');c.innerHTML=SY.mode==='sim'?'<b>Test mode</b>this computer':navigator.onLine?'<b>Live</b>'+(lastAt?'updated':'connecting…'):'<b>Offline</b>reconnecting…';}
+window.addEventListener('online',conn);window.addEventListener('offline',conn);
+// After sign-in, follow the chair's view of the meeting.
+SY.onAuth(()=>{conn();if(unsub){unsub();unsub=null;}
+ if(isChair())unsub=SY.onDoc('live/chair',d=>{const v=SY.unpack(d);if(v){V=v;skew=v.now-Date.now();lastAt=Date.now();sending.clear();}conn();render();},e=>{toast('Can\'t read the meeting: '+(e.code||e.message))});
+ render();});
+})();
+</script>
+</body>
+</html>

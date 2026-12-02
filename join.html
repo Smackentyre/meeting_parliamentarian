@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSU Meeting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.one{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.me{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-radius:12px;padding:10px 14px;background:var(--pan);font-size:15px}
+.me.ok{border:2px solid var(--marT)}.me.wait{border:2px solid var(--gold)}.me.bad{background:var(--gold);color:#241500}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acts button{min-height:56px;font-weight:600}
+.votebox{border:3px solid var(--gold);border-radius:14px;padding:16px;text-align:center}
+.votebox .p{font-family:Newsreader,Georgia,serif;font-size:26px;line-height:1.25;margin:6px 0}
+.myreq{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.form{border:2px solid var(--mar);border-radius:14px;padding:16px}
+/* public screen */
+body.screen{font-size:20px}
+.scr{max-width:1600px;margin:0 auto;padding:24px 3vw;display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:28px;align-items:start}
+.scr .mtext{font-size:clamp(30px,3.6vw,52px);line-height:1.2}
+.scr h2{font-size:clamp(30px,3.4vw,48px)}
+.scr .kind{font-size:18px}
+.scr .chip{font-size:17px}
+.scr .vpr{font-size:22px}.scr .vpr b{font-size:34px}
+.scr .verdict{font-size:clamp(40px,5vw,72px)}
+.scr .tbox b{font-size:40px}.scr .tbox span{font-size:16px}
+.scr .agl{font-size:19px}
+.big-ask{font-family:Newsreader,Georgia,serif;font-size:clamp(30px,3.4vw,46px);line-height:1.2;margin:4px 0}
+@media(max-width:900px){.scr{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.acts{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<!-- Header: meeting name and connection -->
+<header id="hdr"><div class="hd"><div><h1 id="h1">GSU Meeting</h1><div class="sub" id="sub"></div></div><div class="stat"><span class="pill" id="conn"></span></div></div></header>
+<!-- Everything below the header is drawn by the script -->
+<main id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<script>
+// GSU Meeting Desk: the member page, and the public screen (join.html?screen=1).
+// Members check in with their name and role, follow the meeting, and send requests to the chair.
+// Nothing a member does reaches the floor unless the chair or secretary acts on it.
+(()=>{
+const SY=window.GSUSync,$=s=>document.querySelector(s);
+// Public screen mode: large type, no buttons.
+const SCREEN=new URLSearchParams(location.search).has('screen');
+// Makes text safe to put on the page.
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+// P = the public view of the meeting; me = this person's check-in; mine = their pending requests.
+let P=null,me=null,mine=[],mineAll=[],skew=0,form='',editing=false,subs=[];
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
+if(SCREEN){document.body.classList.add('screen');document.title='GSU Meeting · Public screen';}
+// Remembers this person's name and role on this device for next time.
+let saved={};try{saved=JSON.parse(localStorage.getItem('gsu-me')||'{}')}catch(e){}
+
+// Time left before the meeting's time limit.
+function timeLeft(){if(!P||!P.endAt||!P.started||P.adjourned)return '';const l=(P.endAt-(Date.now()+skew))/60000;return l>0?(l>=60?Math.floor(l/60)+'h '+String(Math.floor(l%60)).padStart(2,'0')+'m':mmss(l*60))+' left':'Time is up';}
+function tick(){const t=$('#tleft');if(t)t.textContent=timeLeft();const s=$('#sptimer');if(s&&P&&P.speakers&&P.speakers.cur)s.textContent=mmss((Date.now()+skew-P.speakers.cur.t0)/1000);}
+setInterval(tick,1000);
+
+// This person's check-in status: pending, confirmed, rejected or away.
+const status=()=>P&&me&&me.mid===P.mid?(P.people[SY.uid]||'pending'):'';
+const roleText=c=>c.role==='director'?'Director':c.role==='proxy'?'Proxy for '+c.proxyFor:c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
+
+// Check-in form: name, role, and who they're a proxy for.
+function checkinHTML(){
+ const gm=P.body!=='bod',c=(me&&me.mid===P.mid)?me:saved;
+ const roles=gm?[['member','Member of the GSU'],['guest','Guest']]:[['director','Director'],['proxy','Proxy for a Director'],['nonvoting','Non-voting (Adjunct Director, staff)'],['guest','Guest']];
+ const r=c.role&&roles.some(x=>x[0]===c.role)?c.role:roles[0][0];
+ return `<form class="form" id="cf"><h2 style="font-size:26px;margin-bottom:6px">Check in</h2><p class="hint">Tell the secretary who you are. They'll confirm you during roll call. Until then you can follow along and ask to speak.</p>
+ <label class="fld">Your name<input id="cn" list="dl-r" required maxlength="80" autocomplete="name" value="${esc(c.name||'')}"><datalist id="dl-r">${(P.roster||[]).map(p=>`<option value="${esc(p.n)}">${esc(p.pos)}</option>`).join('')}</datalist></label>
+ <label class="fld">Here as<select id="cr">${roles.map(([k,l])=>`<option value="${k}" ${k===r?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label class="fld" id="pxw" ${r==='proxy'?'':'hidden'}>Proxy for<select id="cp"><option value="">Choose the Director…</option>${(P.roster||[]).filter(p=>!p.exec).map(p=>`<option value="${esc(p.n)}" ${c.proxyFor===p.n?'selected':''}>${esc(p.n)} · ${esc(p.pos)}</option>`).join('')}</select><span class="hint" style="font-weight:400">Proxies must be from the same department (By-Law 9.3). Executives can't have a proxy.</span></label>
+ <label class="fld">${gm?'Department or program (optional)':'Position, department or affiliation (optional)'}<input id="cpos" maxlength="120" value="${esc(c.pos||'')}"></label>
+ <div class="row"><button class="pri big" type="submit">Check in</button>${editing?'<button type="button" data-a="canceledit">Cancel</button>':''}</div></form>`;
+}
+// The motion on the floor.
+function floorHTML(big){
+ const t=P.floor&&P.floor[0];if(!t)return '';
+ return `<section class="card top"><div class="kind"><b>${esc(t.cls)}</b> · ${esc(t.title)} <span class="chip g">${esc(t.rule)}</span></div><div class="mtext">${esc(t.text||t.title)}</div><div class="who">${esc([t.mover&&'Moved by '+t.mover,t.seconder&&'seconded by '+t.seconder].filter(Boolean).join(', '))}</div>${t.stage==='second'?'<p class="warn" style="margin:8px 0 0">Waiting for a seconder</p>':t.stage==='debate'?'<p class="hint" style="margin:8px 0 0">Open for debate</p>':''}</section>${P.floor.slice(1).map(x=>`<div class="card under"><div class="kind">${esc(x.cls)} · ${esc(x.title)}</div><div class="mtext">${esc(x.text||x.title)}</div></div>`).join('')}`;
+}
+// During a vote: what the chair is asking, and how to vote (hands up, in the room or on the call).
+function voteHTML(scr){
+ const v=P.vote;if(!v)return '';const p=v.prompts[v.step]||{};
+ return `<section class="votebox"><div class="kind" style="justify-content:center">Vote in progress · ${esc(v.rule)}</div><div class="${scr?'big-ask':'p'}">“${esc(p.script||'')}”</div><p style="margin:4px 0 10px">${P.format==='online'?'Raise your hand on the call.':P.format==='hybrid'?'Raise your hand in the room, or on the call if you are online.':'Raise your hand.'}</p>${scr?v.prompts.map((x,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(x.label)}</span><b>${i<=v.step?x.val:''}</b></div>`).join(''):''}</section>`;
+}
+// The last decision, shown when nothing is on the floor.
+function resultHTML(){const r=P.lastResult;if(!r||(P.floor&&P.floor.length))return '';return `<section class="result"><div class="kind">Last decision · ${esc(r.t)}</div><div class="verdict ${r.y?'y':'n'}" style="font-size:${SCREEN?'':'26px'}">${esc(r.res)}</div><div style="font-weight:600">${esc(r.title)}</div>${r.text?`<div>${esc(r.text)}</div>`:''}<div class="hint">${esc(r.sub)}</div></section>`;}
+// Speakers list, with this person's place in it.
+function spkHTML(){const s=P.speakers;if(!s||(!s.cur&&!s.queue.length))return '';const myN=me&&me.name,pos=s.queue.indexOf(myN);
+ return `<section class="box"><h3 style="font-size:${SCREEN?'28px':'19px'}">Speakers</h3>${s.cur?`<div class="row" style="justify-content:space-between;margin-top:6px"><span><b>${esc(s.cur.name)}</b>${s.cur.pos?` <span class="hint">${esc(s.cur.pos)}</span>`:''}</span><b id="sptimer" style="font-variant-numeric:tabular-nums">0:00</b></div>`:''}${s.queue.length?`<div class="hint" style="margin-top:6px">Next: ${s.queue.map((n,i)=>esc(n)+(n===myN?' (you)':'')).join(', ')}</div>`:''}${!SCREEN&&pos>=0?`<p style="font-weight:600;margin:6px 0 0">You're number ${pos+1} on the list.</p>`:''}${!SCREEN&&s.cur&&s.cur.name===myN?'<p style="font-weight:600;margin:6px 0 0">You have the floor.</p>':''}</section>`;}
+function itemHead(){return `<section><div class="kind">Item ${P.cur+1} of ${P.agenda.length} · ${esc(P.item.kind)}</div><h2 style="font-size:${SCREEN?'':'26px'};margin-top:2px">${esc(P.item.t)}</h2></section>`;}
+function reqLabel(r){const mk=(P.mk||[]).find(x=>x.k===r.k);return r.type==='speak'?'Asked to speak':r.type==='second'?'Seconded the motion':r.type==='point'?(mk?mk.n:'Point'):'Motion: '+(mk?mk.n:'');}
+// Buttons: ask to speak, second, make a motion, raise a point; and requests still waiting.
+function actionsHTML(){
+ const st=status(),t=P.floor&&P.floor[0];
+ const inQ=P.speakers&&(P.speakers.queue.includes(me.name)||(P.speakers.cur&&P.speakers.cur.name===me.name));
+ const hasSpeak=mine.some(r=>r.type==='speak'),hasSecond=t&&mine.some(r=>r.type==='second'&&r.moId===t.id);
+ const canSecond=t&&t.stage==='second'&&t.mover!==me.name&&!hasSecond&&me.role!=='guest'&&me.role!=='nonvoting';
+ let f='';
+ if(form==='motion'){const L=(P.mk||[]).filter(x=>!x.point);f=`<form class="form" id="mf"><h3 style="font-size:21px;margin-bottom:6px">Make a motion</h3><label class="fld">Kind<select id="mk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}${x.why?' (not in order now)':''}</option>`).join('')}</select></label><p class="hint" id="mkwhy"></p><label class="fld">Wording<textarea id="mt" maxlength="2000" placeholder="That the GSU…"></textarea><span class="hint" style="font-weight:400" id="mthint">Write it exactly as you want it recorded.</span></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
+ if(form==='point'){const L=(P.mk||[]).filter(x=>x.point);f=`<form class="form" id="pf"><h3 style="font-size:21px;margin-bottom:6px">Raise a point</h3><label class="fld">Kind<select id="pk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></label><label class="fld">What is it about? (optional)<input id="pt" maxlength="500"></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
+ const voteNote=st==='confirmed'||me.role==='guest'||me.role==='nonvoting'?'':'';
+ return `<section><div class="acts"><button class="pri" data-a="speak" ${hasSpeak||inQ?'disabled':''}>${P.speakers&&P.speakers.cur&&P.speakers.cur.name===me.name?'You have the floor':inQ?'You\'re on the speakers list':hasSpeak?'Asked to speak':'Ask to speak'}</button>${canSecond?'<button class="gold" data-a="second">Second the motion</button>':''}<button data-a="motion">Make a motion</button><button data-a="point">Raise a point</button></div>${voteNote}</section>${f}${mine.length?`<section class="box"><h3 style="font-size:19px">Waiting for the chair</h3>${mine.map(r=>`<div class="myreq"><span><b>${esc(reqLabel(r))}</b>${r.text?'<br>'+esc(r.text):''}</span><button class="sm" data-a="withdraw" data-id="${esc(r.id)}">Withdraw</button></div>`).join('')}</section>`:''}`;
+}
+// The bar showing who this person checked in as, and whether they're confirmed.
+function meHTML(){const st=status();const cls=st==='confirmed'?'ok':st==='rejected'||st==='away'?'bad':'wait';
+ const msg=st==='confirmed'?'Confirmed by the secretary':st==='rejected'?'The secretary couldn\'t confirm you. Please speak to them.':st==='away'?'Marked as not in the meeting. Speak to the secretary.':'Waiting for the secretary to confirm you';
+ return `<div class="me ${cls}"><span><b>${esc(me.name)}</b> · ${esc(roleText(me))}<br>${msg}</span><button class="sm" data-a="edit">Change</button></div>`;}
+// Redraws the page. Waits while someone is typing so their text isn't lost.
+function render(){
+ const app=$('#app'),ae=document.activeElement,keep=ae&&ae.id&&/^(mt|pt|mk|pk|cn|cpos|cr|cp)$/.test(ae.id)?ae.id:'';
+ if(keep)return; // don't disturb someone typing
+ mine=mineAll.filter(r=>P&&r.mid===P.mid).sort((x,y)=>x.at-y.at);
+ if(!P){app.innerHTML=`<div class="wrap one"><div class="sheet" style="margin:6vh auto"><h2>No meeting open</h2><p>This page updates on its own when the secretary opens the meeting.</p></div></div>`;return;}
+ const dl=new Date(P.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});$('#sub').textContent=SCREEN?dl:P.title+' · '+dl;
+ const head=P.camera?`<div class="banner red">The Board is in camera. Public business will resume shortly.</div>`:P.adjourned?`<div class="banner">The meeting is adjourned.</div>`:P.recess?`<div class="banner">In recess: ${esc(P.recess)}</div>`:!P.started?`<div class="banner">The meeting hasn't been called to order yet.</div>`:'';
+ const tl=P.endAt&&P.started&&!P.adjourned?`<div class="tbox"><span>Ends by ${esc(P.end)}</span><b id="tleft">${esc(timeLeft())}</b></div>`:'';
+ if(SCREEN){
+  $('#h1').textContent=P.title;
+  app.innerHTML=`<div class="scr"><div style="display:flex;flex-direction:column;gap:20px">${head}${itemHead()}${P.camera?'':floorHTML(true)+voteHTML(true)+resultHTML()}</div><div style="display:flex;flex-direction:column;gap:16px">${tl}<section class="tbox"><span>Quorum</span><b>${P.quorum.met?'Met':'Not met'}</b></section>${P.camera?'':spkHTML()}<section class="box"><ol class="agl">${P.agenda.map((a,i)=>`<li class="${i===P.cur&&!P.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section><p class="hint">Join from your phone: ${esc(location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,''))}join.html</p></div></div>`;
+  tick();return;}
+ const checked=me&&me.mid===P.mid&&!editing;
+ const vals=[...app.querySelectorAll('input[id],select[id],textarea[id]')].map(x=>[x.id,x.value]);
+ app.innerHTML=`<div class="wrap one">${head}${checked?meHTML():checkinHTML()}${P.camera?'':`${itemHead()}${floorHTML()}${voteHTML()}${resultHTML()}${spkHTML()}`}${checked&&!P.adjourned&&!P.camera?actionsHTML():''}${tl?`<div class="timers">${tl}</div>`:''}</div>`;
+ vals.forEach(([id,v])=>{const x=document.getElementById(id);if(x&&v!==''&&x.value!==v)x.value=v});
+ const cr=$('#cr');if(cr)$('#pxw').hidden=cr.value!=='proxy';
+ const mk=$('#mk');if(mk)mkChanged();
+ tick();
+}
+// When the kind of motion changes: say whether it's in order, and what to write.
+function mkChanged(){const k=$('#mk').value,x=(P.mk||[]).find(y=>y.k===k)||{};$('#mkwhy').innerHTML=x.why?'<span class="warn">Not in order right now:</span> '+esc(x.why)+' You can still send it; the chair decides.':'';
+ const t=P.floor&&P.floor[0],mt=$('#mt');if(k==='amend'&&t&&!mt.value)mt.value=t.text;$('#mthint').textContent=k==='amend'?'Write the motion as it would read if amended.':k==='refer'?'Which committee, and when should it report?':k==='postpone'?'Postpone to when?':k==='divq'?'One part per line.':'Write it exactly as you want it recorded.';}
+// Sends a request to the chair.
+function req(type,extra){if(!me)return;return SY.add('requests',{uid:SY.uid,mid:P.mid,type,name:me.name,at:Date.now(),...extra}).then(()=>toast('Sent to the chair')).catch(e=>toast('Couldn\'t send: '+(e.code||e.message)));}
+document.addEventListener('change',e=>{if(e.target.id==='cr')$('#pxw').hidden=e.target.value!=='proxy';if(e.target.id==='mk')mkChanged();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,t=P&&P.floor&&P.floor[0];
+ if(a==='speak'){b.disabled=true;req('speak',{});}
+ if(a==='second'&&t){b.disabled=true;req('second',{moId:t.id,k:t.k});}
+ if(a==='motion'||a==='point'){form=form===a?'':a;render();const f=$('#mt')||$('#pk');f&&f.focus();}
+ if(a==='closeform'){form='';render();}
+ if(a==='withdraw')SY.del('requests/'+b.dataset.id).then(()=>toast('Withdrawn'));
+ if(a==='edit'){editing=true;render();}
+ if(a==='canceledit'){editing=false;render();}
+});
+// Form submissions: check in, make a motion, raise a point.
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
+ if(id==='cf'){const role=$('#cr').value,d={uid:SY.uid,mid:P.mid,name:$('#cn').value.trim(),role,proxyFor:role==='proxy'?$('#cp').value:'',pos:$('#cpos').value.trim(),at:Date.now()};
+  if(!d.name)return;if(role==='proxy'&&!d.proxyFor)return toast('Choose the Director you are a proxy for');
+  try{localStorage.setItem('gsu-me',JSON.stringify({name:d.name,role:d.role,proxyFor:d.proxyFor,pos:d.pos}));saved=d}catch(x){}
+  editing=false;document.activeElement.blur();SY.set('checkins/'+SY.uid,d).then(()=>toast('Checked in')).catch(x=>toast('Couldn\'t check in: '+(x.code||x.message)));me=d;render();}
+ if(id==='mf'){const k=$('#mk').value,text=$('#mt').value.trim();if(!text&&['main','amend','refer','postpone','divq','suspend','fixtime','limit'].includes(k))return toast('Write the wording first');document.activeElement.blur();form='';req('motion',{k,text});render();}
+ if(id==='pf'){const k=$('#pk').value,text=$('#pt').value.trim();document.activeElement.blur();form='';req('point',{k,text});render();}
+});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)render()},50));
+function conn(){const c=$('#conn');c.className='pill'+(SY.mode==='sim'||navigator.onLine?'':' no');c.innerHTML=SY.mode==='solo'?'<b>Not set up</b>see SETUP.md':SY.mode==='sim'?'<b>Test mode</b>this computer':navigator.onLine?'<b>Live</b>':'<b>Offline</b>reconnecting…';}
+window.addEventListener('online',conn);window.addEventListener('offline',conn);
+// Once connected, follow the meeting, this person's check-in, and their requests.
+SY.onAuth(a=>{conn();subs.forEach(u=>u());subs=[];if(!a.uid)return;
+ subs.push(SY.onDoc('live/public',d=>{const v=SY.unpack(d);if(v){P=v;skew=v.now-Date.now();}render();}));
+ if(!SCREEN){
+  subs.push(SY.onDoc('checkins/'+a.uid,d=>{me=d;render();}));
+  subs.push(SY.onCol('requests',l=>{mineAll=l;render();},{whereUid:a.uid}));
+ }
+ render();});
+render();
+})();
+</script>
+</body>
+</html>
