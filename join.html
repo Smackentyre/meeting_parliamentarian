@@ -60,12 +60,7 @@ const SCREEN=new URLSearchParams(location.search).has('screen');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 // P = the public view of the meeting; me = this person's check-in; mine = their pending requests.
-// L = the lobby (enough to check in); ACC = this phone's access, set by the secretary; PUB = the meeting itself,
-// which the database only lets confirmed phones read. P is what's drawn: the meeting, or the lobby while waiting.
-let P=null,L=null,ACC=null,PUB=null,pubSub=null,me=null,mine=[],mineAll=[],skew=0,form='',editing=false,subs=[];
-const allowed=()=>!!(ACC&&L&&ACC.mid===L.mid&&ACC.st==='confirmed');
-// Voting members can do everything; non-voting can speak and ask questions; guests can ask to speak.
-const isVoting=()=>!!(ACC&&ACC.role==='voting');
+let P=null,me=null,mine=[],mineAll=[],skew=0,form='',editing=false,subs=[];
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
 if(SCREEN){document.body.classList.add('screen');document.title='GSU Meeting · Public screen';}
 // Remembers this person's name and role on this device for next time.
@@ -76,8 +71,8 @@ let saved={};try{saved=JSON.parse(localStorage.getItem('gsu-me')||'{}')}catch(e)
 // Time left before the meeting's time limit.
 // In the last 10 minutes before the time limit (or once it has passed): a warning for everyone, and a
 // button for voting members to move an extension.
-function timeBanner(){if(!P||!P.endAt||!P.started||P.adjourned||(P.camera&&!P.board))return '';const l=(P.endAt-(Date.now()+skew))/60000;if(l>10)return '';
- const can=!SCREEN&&me&&me.mid===P.mid&&isVoting()&&!(P.floor&&P.floor.length)&&!mine.some(r=>r.k==='extend');
+function timeBanner(){if(!P||!P.endAt||!P.started||P.adjourned||P.camera)return '';const l=(P.endAt-(Date.now()+skew))/60000;if(l>10)return '';
+ const can=!SCREEN&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)&&!(P.floor&&P.floor.length)&&!mine.some(r=>r.k==='extend');
  return `<section class="banner"><span>${l>0?Math.ceil(l)+' minute'+(Math.ceil(l)===1?'':'s')+' left before the '+esc(P.end)+' time limit.':'The time limit ('+esc(P.end)+') has been reached. The meeting ends unless an extension passes.'}</span>${can?'<button type="button" data-a="extendform">Move to extend the meeting</button>':''}</section>`;}
 function timeLeft(){if(!P||!P.endAt||!P.started||P.adjourned)return '';const l=(P.endAt-(Date.now()+skew))/60000;return l>0?(l>=60?Math.floor(l/60)+'h '+String(Math.floor(l%60)).padStart(2,'0')+'m':mmss(l*60))+' left':'Time is up';}
 let nearShown=false;
@@ -89,8 +84,8 @@ function tick(){const near=!!(P&&P.endAt&&P.started&&!P.adjourned&&(P.endAt-(Dat
 setInterval(tick,1000);
 
 // This person's check-in status: pending, confirmed, rejected or away.
-const status=()=>L&&me&&me.mid===L.mid?(ACC&&ACC.mid===L.mid?ACC.st:'pending'):'';
-const roleText=c=>c.role==='screen'?'Projector screen':c.role==='director'?((P&&P.roster||[]).some(p=>p.n===c.name&&p.exec)?'Executive':'Director'):c.role==='proxy'?'Proxy for '+c.proxyFor:c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
+const status=()=>P&&me&&me.mid===P.mid?(P.people[SY.uid]||'pending'):'';
+const roleText=c=>c.role==='director'?((P&&P.roster||[]).some(p=>p.n===c.name&&p.exec)?'Executive':'Director'):c.role==='proxy'?'Proxy for '+c.proxyFor:c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
 
 // Check-in form: name, role, and who they're a proxy for.
 // Shows the right fields for the role chosen: Directors pick their name; others type it.
@@ -114,7 +109,6 @@ function checkinHTML(){
  ${dirs.length?`<label class="fld" id="cdw" ${voting?'':'hidden'}>Find your name<select id="cd">${nameOpts(r,pick)}</select></label>`:''}
  <label class="fld" id="cnw" ${typed?'':'hidden'}>Your name${voting&&dirs.length?' (as the secretary will know it)':''}<input id="cn" maxlength="80" autocomplete="name" value="${esc(c.name||'')}"></label>
  <label class="fld" id="pxw" ${r==='proxy'?'':'hidden'}>Proxy for<select id="cp"><option value="">Choose the Director…</option>${(P.roster||[]).filter(p=>!p.exec).map(p=>`<option value="${esc(p.n)}" ${c.proxyFor===p.n?'selected':''}>${esc(p.n)} · ${esc(p.pos)}</option>`).join('')}</select><span class="hint" style="font-weight:400">Proxies must be from the same department (By-Law 9.3). Executives can't have a proxy.</span></label>
- ${L&&L.codeOn?`<label class="fld">Meeting code<input id="ccode" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Shown on the screen or by the secretary"></label>`:''}
  <label class="fld" id="cposw" ${r==='director'&&dirs.length&&pick!=='*'?'hidden':''}>${gm?'Department or program (optional)':'Position, department or affiliation (optional)'}<input id="cpos" maxlength="120" value="${esc(c.pos||'')}"></label>
  <div class="row"><button class="pri big" type="submit">Check in</button>${editing?'<button type="button" data-a="canceledit">Cancel</button>':''}</div></form>`;
 }
@@ -126,7 +120,7 @@ function floorHTML(big){
 // During a vote: what the chair is asking, and how to vote (hands up, in the room or on the call).
 function voteHTML(scr){
  const v=P.vote;if(!v)return '';const p=v.prompts[v.step]||{};
- return `<section class="votebox"><div class="kind" style="justify-content:center">Vote in progress · ${esc(v.rule)}</div><div class="${scr?'big-ask':'p'}">“${esc(p.script||'')}”</div><p style="margin:4px 0 10px">${P.format==='online'?'Raise your hand on the call.':P.format==='hybrid'?'Raise your hand in the room, or on the call if you are online.':'Raise your hand.'}</p>${!scr&&me&&me.mid===P.mid&&isVoting()?`<button class="sm" data-a="division" ${mine.some(r=>r.k==='division')?'disabled':''} style="margin-bottom:8px">${mine.some(r=>r.k==='division')?'Division called':'Call for a division (doubt the result)'}</button>`:''}${scr?v.prompts.map((x,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(x.label)}</span><b>${i<v.step?'✓':''}</b></div>`).join('')+'<p class="hint" style="margin-top:6px">The result is announced once every count is in.</p>':''}</section>`;
+ return `<section class="votebox"><div class="kind" style="justify-content:center">Vote in progress · ${esc(v.rule)}</div><div class="${scr?'big-ask':'p'}">“${esc(p.script||'')}”</div><p style="margin:4px 0 10px">${P.format==='online'?'Raise your hand on the call.':P.format==='hybrid'?'Raise your hand in the room, or on the call if you are online.':'Raise your hand.'}</p>${!scr&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)?`<button class="sm" data-a="division" ${mine.some(r=>r.k==='division')?'disabled':''} style="margin-bottom:8px">${mine.some(r=>r.k==='division')?'Division called':'Call for a division (doubt the result)'}</button>`:''}${scr?v.prompts.map((x,i)=>`<div class="vpr ${i===v.step?'cur':''} ${i<v.step?'done':''}"><span>${esc(x.label)}</span><b>${i<v.step?'✓':''}</b></div>`).join('')+'<p class="hint" style="margin-top:6px">The result is announced once every count is in.</p>':''}</section>`;
 }
 // The last decision, shown when nothing is on the floor.
 // The last result, with its counts and what it needed. Shown once the vote is declared, never
@@ -142,7 +136,7 @@ function noticeHTML(){const n=P.notices&&P.notices[SY.uid];if(!n||n.at<=seenAt)r
 // The chair's last ruling, with an Appeal button while an appeal is still in order (only straight away).
 // Any member can appeal, not just the person ruled against.
 function rulingHTML(){if(!P.lastRuling||(P.floor&&P.floor.length))return '';const ap=(P.mk||[]).find(x=>x.k==='appeal');
- const can=!SCREEN&&me&&me.mid===P.mid&&isVoting()&&ap&&!ap.why;const pending=mine.some(r=>r.k==='appeal');
+ const can=!SCREEN&&me&&me.mid===P.mid&&!['guest','nonvoting'].includes(me.role)&&ap&&!ap.why;const pending=mine.some(r=>r.k==='appeal');
  return `<section class="box"><div class="kind">The chair has ruled</div><div style="font-weight:600;font-size:${SCREEN?'26px':'17px'}">${esc(P.lastRuling)}</div>${can?`<p class="hint">Any member can appeal a ruling of the chair, but only straight away. The meeting then votes on whether to uphold it.</p><button data-a="appeal" ${pending?'disabled':''}>${pending?'Appeal sent to the chair':'Appeal the ruling'}</button>`:''}</section>`;}
 // The agenda with the current item marked, for the side column (laptops) or the fold-out (phones).
 function agendaList(){const C=P.carried||[];return `<ol class="agl">${(P.agenda||[]).map((a,i)=>{const now=i===P.cur&&!P.adjourned;return `<li class="${now?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}${now?' <span class="chip g">Now</span>':a.tab?' <span class="hint" style="margin:0">tabled</span>':a.post?' <span class="hint" style="margin:0">postponed</span>':a.done?' <span class="hint" style="margin:0">✓</span>':''}</span></li>`}).join('')}</ol>${C.length?`<p class="kind" style="margin:10px 0 4px">Carried over: can be brought back</p><ul class="agl" style="list-style:none;padding-left:0">${C.map(x=>`<li><span>${esc(x.l)} <span class="hint">· ${esc(x.s)}</span></span></li>`).join('')}</ul>`:''}`;}
@@ -153,13 +147,13 @@ function actionsHTML(){
  const st=status(),t=P.floor&&P.floor[0];
  const inQ=P.speakers&&(P.speakers.queue.includes(me.name)||(P.speakers.cur&&P.speakers.cur.name===me.name));
  const hasSpeak=mine.some(r=>r.type==='speak'),hasSecond=t&&mine.some(r=>r.type==='second'&&r.moId===t.id);
- const canSecond=t&&t.stage==='second'&&!!t.mover&&t.mover!==me.name&&!hasSecond&&isVoting();
+ const canSecond=t&&t.stage==='second'&&!!t.mover&&t.mover!==me.name&&!hasSecond&&me.role!=='guest'&&me.role!=='nonvoting';
  let f='';
  if(form==='motion'){const L=(P.mk||[]).filter(x=>!x.point);f=`<form class="form" id="mf"><h3 style="font-size:21px;margin-bottom:6px">Make a motion</h3><label class="fld">Kind<select id="mk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}${x.why?' (not in order now)':''}</option>`).join('')}</select></label><p class="hint" id="mkwhy"></p><div class="two" id="mlimw" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fld">Minutes per speaker<input id="mlspk" type="number" min="0.5" step="0.5" inputmode="decimal"></label><label class="fld">Debate closes after (minutes)<input id="mltot" type="number" min="1" inputmode="numeric"></label></div><label class="fld" id="mpickw" hidden>Which one<select id="mpick"></select></label><label class="fld" id="mminsw" hidden>Extend the meeting by (minutes)<input id="mmins" type="number" min="1" max="480" value="30" inputmode="numeric"></label><label class="fld" id="mtw">Wording<textarea id="mt" maxlength="2000" placeholder="That the GSU…"></textarea><span class="hint" style="font-weight:400" id="mthint">Write it exactly as you want it recorded.</span></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
- if(form==='point'){const L=(P.mk||[]).filter(x=>x.point&&(isVoting()||['inquiry','info'].includes(x.k)));f=`<form class="form" id="pf"><h3 style="font-size:21px;margin-bottom:6px">Raise a point</h3><label class="fld">Kind<select id="pk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></label><label class="fld">What is it about? (optional)<input id="pt" maxlength="500"></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
+ if(form==='point'){const L=(P.mk||[]).filter(x=>x.point);f=`<form class="form" id="pf"><h3 style="font-size:21px;margin-bottom:6px">Raise a point</h3><label class="fld">Kind<select id="pk">${L.map(x=>`<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></label><label class="fld">What is it about? (optional)<input id="pt" maxlength="500"></label><div class="row"><button class="pri big" type="submit">Send to the chair</button><button type="button" data-a="closeform">Cancel</button></div></form>`;}
  const voteNote=st==='confirmed'||me.role==='guest'||me.role==='nonvoting'?'':'';
- const mv=isVoting()&&P.item.moveText&&!mine.some(r=>r.type==='motion'&&r.text===P.item.moveText)?`<button class="gold" data-a="moveapprove" style="grid-column:1/-1">${P.item.type==='agenda'?'Move to approve the agenda':P.item.type==='adjourn'?'Move to adjourn':'Move to approve the minutes'}</button>`:'';
- return `<section><div class="acts">${mv}<button class="pri" data-a="speak" ${hasSpeak||inQ?'disabled':''}>${P.speakers&&P.speakers.cur&&P.speakers.cur.name===me.name?'You have the floor':inQ?'You\'re on the speakers list':hasSpeak?'Asked to speak':'Ask to speak'}</button>${canSecond?'<button class="gold" data-a="second">Second the motion</button>':''}${isVoting()?'<button data-a="motion">Make a motion</button>':''}${isVoting()||(ACC&&ACC.role==='nonvoting')?`<button data-a="point">${isVoting()?'Raise a point':'Ask a question'}</button>`:''}</div>${voteNote}</section>${f}${mine.length?`<section class="box"><h3 style="font-size:19px">Waiting for the chair</h3>${mine.map(r=>`<div class="myreq"><span><b>${esc(reqLabel(r))}</b>${r.text?'<br>'+esc(r.text):''}</span><button class="sm" data-a="withdraw" data-id="${esc(r.id)}">Withdraw</button></div>`).join('')}</section>`:''}`;
+ const mv=P.item.moveText&&!mine.some(r=>r.type==='motion'&&r.text===P.item.moveText)?`<button class="gold" data-a="moveapprove" style="grid-column:1/-1">${P.item.type==='agenda'?'Move to approve the agenda':P.item.type==='adjourn'?'Move to adjourn':'Move to approve the minutes'}</button>`:'';
+ return `<section><div class="acts">${mv}<button class="pri" data-a="speak" ${hasSpeak||inQ?'disabled':''}>${P.speakers&&P.speakers.cur&&P.speakers.cur.name===me.name?'You have the floor':inQ?'You\'re on the speakers list':hasSpeak?'Asked to speak':'Ask to speak'}</button>${canSecond?'<button class="gold" data-a="second">Second the motion</button>':''}<button data-a="motion">Make a motion</button><button data-a="point">Raise a point</button></div>${voteNote}</section>${f}${mine.length?`<section class="box"><h3 style="font-size:19px">Waiting for the chair</h3>${mine.map(r=>`<div class="myreq"><span><b>${esc(reqLabel(r))}</b>${r.text?'<br>'+esc(r.text):''}</span><button class="sm" data-a="withdraw" data-id="${esc(r.id)}">Withdraw</button></div>`).join('')}</section>`:''}`;
 }
 // The bar showing who this person checked in as, and whether they're confirmed.
 function meHTML(){const st=status();const cls=st==='confirmed'?'ok':st==='rejected'||st==='away'?'bad':'wait';
@@ -167,48 +161,28 @@ function meHTML(){const st=status();const cls=st==='confirmed'?'ok':st==='reject
  return `<div class="me ${cls}"><span><b>${esc(me.name)}</b> · ${esc(roleText(me))}<br>${msg}</span><span class="row"><button class="sm" data-a="edit">Change</button><button class="sm" data-a="leave">Leave / not me</button></span></div>`;}
 // Redraws the page. Waits while someone is typing so their text isn't lost.
 function render(){
- P=allowed()&&PUB&&PUB.mid===L.mid?PUB:L?{...L,gated:true}:null;
  if(P)try{conn()}catch(e){}
  if(me&&P&&P.as&&P.as[SY.uid])Object.assign(me,P.as[SY.uid]); // follow what the secretary confirmed
- const app=$('#app'),ae=document.activeElement,keep=ae&&ae.id&&/^(mt|pt|mk|pk|cn|cpos|cr|cp|cd|ccode)$/.test(ae.id)?ae.id:'';
+ const app=$('#app'),ae=document.activeElement,keep=ae&&ae.id&&/^(mt|pt|mk|pk|cn|cpos|cr|cp)$/.test(ae.id)?ae.id:'';
  if(keep)return; // don't disturb someone typing
  mine=mineAll.filter(r=>P&&r.mid===P.mid).sort((x,y)=>x.at-y.at);
- if(P&&P.gated)return gateRender(app);
  if(!P){app.innerHTML=`<div class="wrap one"><div class="sheet" style="margin:6vh auto"><h2>No meeting open</h2><p>This page updates on its own when the secretary opens the meeting.</p></div></div>`;return;}
  const dl=new Date(P.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});$('#sub').textContent=SCREEN?dl:P.title+' · '+dl;
- if(P.camera&&!P.board)return camRender(app);
- const head=P.camera?`<div class="banner red"><span><b>In camera: confidential.</b> Board members only. Don't share what's discussed until the Board comes out of camera.</span></div>`:P.adjourned?`<div class="banner">The meeting is adjourned.</div>`:P.recess?`<div class="banner">In recess: ${esc(P.recess)}</div>`:!P.started?`<div class="banner">The meeting hasn't been called to order yet.</div>`:'';
- const tl=(P.debateEnd?`<div class="tbox"><span>Debate</span><b id="dleft"></b></div>`:'')+(P.endAt&&P.started&&!P.adjourned?`<div class="tbox"><span>Ends by ${esc(P.end)}</span><b id="tleft">${esc(timeLeft())}</b></div>`:'');
+ const head=P.camera?`<div class="banner red">The Board is in camera. Public business will resume shortly.</div>`:P.adjourned?`<div class="banner">The meeting is adjourned.</div>`:P.recess?`<div class="banner">In recess: ${esc(P.recess)}</div>`:!P.started?`<div class="banner">The meeting hasn't been called to order yet.</div>`:'';
+ const tl=(P.debateEnd&&!P.camera?`<div class="tbox"><span>Debate</span><b id="dleft"></b></div>`:'')+(P.endAt&&P.started&&!P.adjourned?`<div class="tbox"><span>Ends by ${esc(P.end)}</span><b id="tleft">${esc(timeLeft())}</b></div>`:'');
  if(SCREEN){
   $('#h1').textContent=P.title;
-  app.innerHTML=`<div class="scr"><div style="display:flex;flex-direction:column;gap:20px">${head}${timeBanner()}${itemHead()}${false?'':floorHTML(true)+voteHTML(true)+rulingHTML()+resultHTML()}</div><div style="display:flex;flex-direction:column;gap:16px">${tl}${P.code?`<section class="tbox"><span>Meeting code</span><b style="letter-spacing:3px">${esc(P.code)}</b></section>`:''}<section class="tbox"><span>Quorum</span><b>${P.quorum.met?'Met':'Not met'}</b></section>${false?'':spkHTML()}<section class="box"><ol class="agl">${P.agenda.map((a,i)=>`<li class="${i===P.cur&&!P.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section><p class="hint">Join from your phone: <b>${esc(location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,''))}</b> and tap Join the meeting</p></div></div>`;
+  app.innerHTML=`<div class="scr"><div style="display:flex;flex-direction:column;gap:20px">${head}${timeBanner()}${itemHead()}${P.camera?'':floorHTML(true)+voteHTML(true)+rulingHTML()+resultHTML()}</div><div style="display:flex;flex-direction:column;gap:16px">${tl}<section class="tbox"><span>Quorum</span><b>${P.quorum.met?'Met':'Not met'}</b></section>${P.camera?'':spkHTML()}<section class="box"><ol class="agl">${P.agenda.map((a,i)=>`<li class="${i===P.cur&&!P.adjourned?'cur':''} ${a.done?'done':''}"><span>${i+1}</span><span>${esc(a.t)}</span></li>`).join('')}</ol></section><p class="hint">Join from your phone: <b>${esc(location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,''))}</b> and tap Join the meeting</p></div></div>`;
   tick();return;}
  const checked=me&&me.mid===P.mid&&!editing;
  const vals=[...app.querySelectorAll('input[id],select[id],textarea[id]')].map(x=>[x.id,x.value]);
  const agOpen=!!app.querySelector('details.agmob[open]');
- app.innerHTML=`<div class="wrap mgrid"><div class="one">${head}${checked?meHTML():checkinHTML()}${checked?noticeHTML():''}${timeBanner()}<details class="agmob" ${agOpen?'open':''}><summary>Agenda · item ${P.cur+1} of ${P.agenda.length}</summary>${agendaList()}</details>${false?'':`${itemHead()}${floorHTML()}${voteHTML()}${rulingHTML()}${resultHTML()}${spkHTML()}`}${checked&&!P.adjourned?actionsHTML():''}${tl?`<div class="timers">${tl}</div>`:''}</div><aside class="agside box"><h3 style="font-size:19px;margin-bottom:6px">Agenda</h3>${agendaList()}</aside></div>`;
+ app.innerHTML=`<div class="wrap mgrid"><div class="one">${head}${checked?meHTML():checkinHTML()}${checked&&!P.camera?noticeHTML():''}${timeBanner()}<details class="agmob" ${agOpen?'open':''}><summary>Agenda · item ${P.cur+1} of ${P.agenda.length}</summary>${agendaList()}</details>${P.camera?'':`${itemHead()}${floorHTML()}${voteHTML()}${rulingHTML()}${resultHTML()}${spkHTML()}`}${checked&&!P.adjourned&&!P.camera?actionsHTML():''}${tl?`<div class="timers">${tl}</div>`:''}</div><aside class="agside box"><h3 style="font-size:19px;margin-bottom:6px">Agenda</h3>${agendaList()}</aside></div>`;
  vals.forEach(([id,v])=>{const x=document.getElementById(id);if(x&&v!==''&&x.value!==v)x.value=v});
  ciToggle();
  const mk=$('#mk');if(mk)mkChanged();
  tick();
 }
-// Before the secretary confirms this phone: check in (or wait). The meeting itself isn't shown yet.
-function gateRender(app){const dl=new Date(P.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});$('#sub').textContent=SCREEN?dl:P.title+' · '+dl;conn();
- if(SCREEN){$('#h1').textContent=P.title;
-  if(!me||me.mid!==P.mid){if(!screenAsked){screenAsked=true;SY.set('checkins/'+SY.uid,{uid:SY.uid,mid:P.mid,name:'Projector screen',role:'screen',pos:'',at:Date.now()}).catch(()=>{screenAsked=false});}}
-  app.innerHTML=`<div class="wrap one"><div class="sheet" style="margin:8vh auto;text-align:center"><h2 style="font-size:40px">${esc(P.title)}</h2><p style="font-size:22px">${P.adjourned?'The meeting is adjourned.':'Waiting for the secretary to allow this screen.'}</p>${P.adjourned?'':'<p class="hint" style="font-size:18px">Secretary: open Attendance on your desk and confirm “Projector screen”.</p>'}</div></div>`;return;}
- const checked=me&&me.mid===P.mid&&!editing,st=status();
- const vals=[...app.querySelectorAll('input[id],select[id],textarea[id]')].map(x=>[x.id,x.value]);
- const msg=P.adjourned?'The meeting is adjourned.':!checked?'Check in to join. The meeting appears here once the secretary confirms you.':st==='rejected'||st==='away'?'':'You\'re checked in. The meeting will appear here as soon as the secretary confirms you.';
- app.innerHTML=`<div class="wrap one">${msg?`<div class="banner">${msg}</div>`:''}${P.adjourned&&!checked?'':checked?meHTML():checkinHTML()}</div>`;
- vals.forEach(([id,v])=>{const x=document.getElementById(id);if(x&&v!==''&&x.value!==v)x.value=v});ciToggle();}
-let screenAsked=false;
-// In camera, for anyone who isn't a voting Board member (and the projector): the meeting is hidden until it ends.
-function camRender(app){const dl=new Date(P.date+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric'});$('#sub').textContent=SCREEN?dl:P.title+' · '+dl;
- const big=SCREEN?' style="font-size:40px"':'';
- app.innerHTML=`<div class="wrap one"><div class="sheet" style="margin:6vh auto;text-align:center;border-color:var(--red,#8a1c2b)"><h2${big}>In camera session</h2>
- <p${SCREEN?' style="font-size:22px"':''}>The Board has moved in camera${P.camIn?' (since '+esc(P.camIn)+')':''}. This part of the meeting is for Board members only, so guests and non-voting attendees are asked to step out of the room or the call for now.</p>
- <p${SCREEN?' style="font-size:22px"':''}>The meeting will resume in public once the Board votes to come out of camera. This page will go back to the meeting on its own${SCREEN?'':': keep it open'}.</p></div>${!SCREEN&&me&&me.mid===P.mid?meHTML():''}</div>`;}
 // When the kind of motion changes: say whether it's in order, and what to write.
 function mkChanged(){const k=$('#mk').value,x=(P.mk||[]).find(y=>y.k===k)||{};const pk=k==='taketable'?(P.picks||{}).tabled:k==='reconsider'?(P.picks||{}).votes:k==='rescind'?((P.picks||{}).votes||[]).filter(x=>x.y):null;
  $('#mpickw').hidden=!pk;if(pk){const cur=$('#mpick').value||pickSel;$('#mpick').innerHTML=pk.length?pk.map(x=>`<option value="${esc(x.v)}">${esc(x.l)}</option>`).join(''):'<option value="">Nothing to choose from</option>';if(cur)$('#mpick').value=cur;}
@@ -245,7 +219,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 });
 // Form submissions: check in, make a motion, raise a point.
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
- if(id==='cf'){const role0=$('#cr').value,role=role0==='exec'?'director':role0,cd=$('#cd'),fromList=role==='director'&&cd&&!$('#cdw').hidden;if(fromList&&!cd.value)return toast('Choose your name from the list, or "My name isn\'t on this list"');const d={uid:SY.uid,mid:P.mid,name:fromList&&cd.value!=='*'?cd.value:$('#cn').value.trim(),role,proxyFor:role==='proxy'?$('#cp').value:'',pos:$('#cpos').value.trim(),at:Date.now()};if(L&&L.codeOn){d.code=($('#ccode')?.value||'').trim();if(!d.code)return toast('Enter the meeting code');}
+ if(id==='cf'){const role0=$('#cr').value,role=role0==='exec'?'director':role0,cd=$('#cd'),fromList=role==='director'&&cd&&!$('#cdw').hidden;if(fromList&&!cd.value)return toast('Choose your name from the list, or "My name isn\'t on this list"');const d={uid:SY.uid,mid:P.mid,name:fromList&&cd.value!=='*'?cd.value:$('#cn').value.trim(),role,proxyFor:role==='proxy'?$('#cp').value:'',pos:$('#cpos').value.trim(),at:Date.now()};
   if(!d.name)return toast('Write your name');if(role==='proxy'&&!d.proxyFor)return toast('Choose the Director you are a proxy for');
   try{localStorage.setItem('gsu-me',JSON.stringify({name:d.name,role:d.role,proxyFor:d.proxyFor,pos:d.pos}));saved=d}catch(x){}
   editing=false;document.activeElement.blur();SY.set('checkins/'+SY.uid,d).then(()=>toast('Checked in')).catch(x=>toast('Couldn\'t check in: '+(x.code||x.message)));me=d;render();}
@@ -257,18 +231,9 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)render()},50));
 function conn(){const c=$('#conn');c.className='pill'+(SY.mode==='sim'||navigator.onLine?'':' no');c.innerHTML=P&&P.adjourned?'<b>Adjourned</b>':SY.mode==='solo'?'<b>Not set up</b>see SETUP.md':SY.mode==='sim'?'<b>Test mode</b>this computer':P&&P.adjourned?'<b>Adjourned</b>':navigator.onLine?'<b>Live</b>':'<b>Offline</b>reconnecting…';}
 window.addEventListener('online',conn);window.addEventListener('offline',conn);
-// Reads the meeting only while this phone is confirmed; stops (and forgets it) if that changes.
-// Voting members follow the Board's copy (it keeps in-camera business); everyone else the public one.
-let pubPath='';
-function follow(){const want=allowed()?(isVoting()&&!SCREEN?'live/board':'live/public'):'';if(want===pubPath)return;
- if(pubSub){pubSub();pubSub=null;}PUB=null;pubPath=want;
- if(want)pubSub=SY.onDoc(want,d=>{const v=SY.unpack(d);if(v){PUB=v;skew=v.now-Date.now();}render();},()=>{});}
 // Once connected, follow the meeting, this person's check-in, and their requests.
 SY.onAuth(a=>{conn();subs.forEach(u=>u());subs=[];if(!a.uid)return;
- subs.push(SY.onDoc('live/lobby',d=>{const v=SY.unpack(d);if(v){L=v;skew=v.now-Date.now();}follow();render();}));
- subs.push(SY.onDoc('members/'+a.uid,d=>{ACC=d;follow();render();}));
- subs.push(SY.onDoc('checkins/'+a.uid,d=>{if(SCREEN){me=d;render();}}));
- subs.push(()=>{if(pubSub){pubSub();pubSub=null;}});
+ subs.push(SY.onDoc('live/public',d=>{const v=SY.unpack(d);if(v){P=v;skew=v.now-Date.now();}render();}));
  if(!SCREEN){
   subs.push(SY.onDoc('checkins/'+a.uid,d=>{me=d;render();}));
   subs.push(SY.onCol('requests',l=>{mineAll=l;render();},{whereUid:a.uid}));
