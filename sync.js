@@ -67,6 +67,7 @@
     // check the real email, so picking the wrong role only means nothing works.
     let saved='';try{saved=localStorage.getItem('gsu-role')||''}catch(e){}
     const role=u.email&&ROLES.includes(saved)?saved:'';
+    api.email=u.email||''; // shown on the desk if the database refuses it, to help check the rules
     setAuth(u.uid,role);
    });
   })();

@@ -377,6 +377,8 @@ const LAND='We respectfully acknowledge that we gather on the ancestral homeland
 
 // A new agenda item with every field set.
 function blankItem(o){return {id:nid(),t:'',type:'discussion',mins:'',text:'',tid:'ord',mover:'',seconder:'',late:false,notes:'',spk:[],done:false,moved:false,leave:false,...o};}
+// A 4-digit meeting code.
+const newCode=()=>String(Math.floor(1000+Math.random()*9000));
 // The standard agenda a new meeting starts with.
 // Where a new item goes by default: just above Other Business, or above Adjournment if there isn't one.
 function newItemPos(list){let k=list.findIndex(x=>x.type==='other');if(k<0)k=list.findIndex(x=>x.type==='adjourn');return k<0?list.length:k;}
@@ -402,7 +404,7 @@ const hist=[];
 function persist(){if(wiping)return;try{localStorage.setItem('gsu-console-v2',JSON.stringify(S))}catch(e){}schedulePublish();}
 // Every change goes through act(): it remembers the previous state for Undo, saves, and redraws.
 // Plain words for what each button does, so Undo can say what it is taking back.
-const UNDO_LABELS={dropcarry:'removing a carried-over item',expiredok:'the expired-items notice',record:'the vote result',uc:'the unanimous consent result',tovote:'putting the question to a vote',backdebate:'going back to debate',seconded:'the seconder',setmover:'the mover',nosecond:'the motion dying for lack of a seconder',next:'moving to the next item',goto:'changing the agenda item',callorder:'calling the meeting to order',putfloor:'putting the motion on the floor',premotion:'the motion',rule:'the chair\'s ruling',resolved:'returning to business',answered:'marking the question answered',spknext:'the speaker change',spkadd:'adding a speaker',spkdel:'removing a speaker',att:'an attendance change',left:'marking someone as left',back:'marking someone as returned',chkok:'confirming a check-in',chkno:'turning down a check-in',agfriendly:'accepting the agenda changes',agdadd:'an agenda edit',agdmv:'an agenda edit',agddel:'an agenda edit',declareadj:'adjourning',division:'the recount',notmoved:'"nobody moved it"',resume:'resuming after the recess',vpnext:'moving to the next vote prompt',vpgo:'choosing a vote prompt',secready:'the secretary\'s okay',req:'the chair\'s action on a request',ruleout:'ruling it out of order',addai:'adding an action item',aidel:'removing an action item',agreset:'resetting the agenda',agclear:'clearing the agenda',newmeeting:'starting a new meeting'};
+const UNDO_LABELS={camstay:'who was invited to stay in camera',newcode:'the new meeting code',dropcarry:'removing a carried-over item',expiredok:'the expired-items notice',record:'the vote result',uc:'the unanimous consent result',tovote:'putting the question to a vote',backdebate:'going back to debate',seconded:'the seconder',setmover:'the mover',nosecond:'the motion dying for lack of a seconder',next:'moving to the next item',goto:'changing the agenda item',callorder:'calling the meeting to order',putfloor:'putting the motion on the floor',premotion:'the motion',rule:'the chair\'s ruling',resolved:'returning to business',answered:'marking the question answered',spknext:'the speaker change',spkadd:'adding a speaker',spkdel:'removing a speaker',att:'an attendance change',left:'marking someone as left',back:'marking someone as returned',chkok:'confirming a check-in',chkno:'turning down a check-in',agfriendly:'accepting the agenda changes',agdadd:'an agenda edit',agdmv:'an agenda edit',agddel:'an agenda edit',declareadj:'adjourning',division:'the recount',notmoved:'"nobody moved it"',resume:'resuming after the recess',vpnext:'moving to the next vote prompt',vpgo:'choosing a vote prompt',secready:'the secretary\'s okay',req:'the chair\'s action on a request',ruleout:'ruling it out of order',addai:'adding an action item',aidel:'removing an action item',agreset:'resetting the agenda',agclear:'clearing the agenda',newmeeting:'starting a new meeting'};
 var actLabel='';
 // Every change goes through act(): it remembers the previous state (and what the change was) for Undo,
 // saves, and redraws.
@@ -571,8 +573,8 @@ function finish(mo,ok){
  if(mo.k==='main'){
   const ty=tp(mo);
   if(ty.ratify&&mo.rat){const r=mo.rat;let id=r.extraId;const ex=m.extra.find(x=>x.id===id);if(ex)m.extra=m.extra.filter(x=>x.id!==id);id=id||nid();S.roster.push({id,name:r.name,pos:r.pos,kind:r.kind||'elected'});m.att[id]={st:'present',arr:now()};ev(r.name+' joined the Board as a voting Director','Quorum is now '+qNeed()+'.');}
-  if(ty.id==='camera'){m.camera=true;m.camLog=(m.camLog||[]).concat({in:now(),item:m.cur});}
-  if(ty.id==='uncamera'){m.camera=false;const c=(m.camLog||[])[(m.camLog||[]).length-1];if(c&&!c.out){c.out=now();c.outItem=m.cur;}}
+  if(ty.id==='camera'){m.camera=true;m.camStay=[];m.camLog=(m.camLog||[]).concat({in:now(),item:m.cur});}
+  if(ty.id==='uncamera'){m.camera=false;m.camStay=[];const c=(m.camLog||[])[(m.camLog||[]).length-1];if(c&&!c.out){c.out=now();c.outItem=m.cur;}}
   if(ty.id==='record')m.recording=true;
   if(mo.agApply&&mo.agSnap)m.agDraft=JSON.parse(JSON.stringify(mo.agSnap));
   if(mo.agApply&&m.agDraft){const before=new Set(m.agenda.slice(0,m.cur+1).map(x=>x.id));applyAgDraft();m.aheadIds=m.agenda.filter(x=>!before.has(x.id)).map(x=>x.id);}
@@ -727,7 +729,9 @@ function typeBody(it){
  const m=M(),t=top();
  switch(it.type){
  case 'order':
-  if(!m.started)return `<p class="script">“Before I call the meeting to order, let's confirm attendance.”</p>${quoBox()}${summer()?'<p class="hint"><b>Summer quorum applies</b> (May to August, §9.5). By-Laws can\'t be changed tonight.</p>':''}<div id="attinline">${attHTML()}</div><div class="two blk"><label class="fld">Chair<select id="m-chair">${chairOpts()}</select></label><label class="fld">Recording secretary<input id="m-sec" value="${esc(m.sec)}" placeholder="Name"></label></div>${String(m.sec||'').trim()?'':'<p class="warn">Enter the recording secretary\'s name before the meeting is called to order.</p>'}<div class="row"><button class="pri" data-act="callorder" ${callBlock()?'disabled':''}>Call the meeting to order</button>${qmet()&&String(m.sec||'').trim()?`<button data-act="secready" class="${m.secReady?'':'gold'}">${m.secReady?'✓ The chair may call to order (undo)':'Attendance done: the chair may call to order'}</button>`:''}${qmet()?'':`<button data-act="noquorum">No quorum: reschedule (§9.2.1)</button>`}</div>${qmet()?'':'<p class="hint">Without quorum the meeting must be rescheduled for 24 hours to 7 days later.</p>'}`;
+  if(!m.started)return `<p class="script">“Before I call the meeting to order, let's confirm attendance.”</p>${quoBox()}${summer()?'<p class="hint"><b>Summer quorum applies</b> (May to August, §9.5). By-Laws can\'t be changed tonight.</p>':''}<div id="attinline">${attHTML()}</div><div class="two blk"><label class="fld">Chair<select id="m-chair">${chairOpts()}</select></label><label class="fld">Recording secretary<input id="m-sec" value="${esc(m.sec)}" placeholder="Name"></label></div>
+  <label class="fld" style="display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:500"><input type="checkbox" id="s-code" ${m.codeOn?'checked':''} style="width:auto"> Ask for a meeting code at check-in${m.codeOn?`: <b style="font-size:20px;letter-spacing:2px">${esc(m.code)}</b> <button type="button" class="sm" data-act="newcode">New code</button>`:''}</label>
+  <p class="hint" style="margin-top:2px">${m.codeOn?'The code shows on the projector screen and at the top of this desk. Anyone who checks in without it is flagged for you.':'Optional. Keeps out people who only have a forwarded link: they need the code from the room or the call.'}</p>${String(m.sec||'').trim()?'':'<p class="warn">Enter the recording secretary\'s name before the meeting is called to order.</p>'}<div class="row"><button class="pri" data-act="callorder" ${callBlock()?'disabled':''}>Call the meeting to order</button>${qmet()&&String(m.sec||'').trim()?`<button data-act="secready" class="${m.secReady?'':'gold'}">${m.secReady?'✓ The chair may call to order (undo)':'Attendance done: the chair may call to order'}</button>`:''}${qmet()?'':`<button data-act="noquorum">No quorum: reschedule (§9.2.1)</button>`}</div>${qmet()?'':'<p class="hint">Without quorum the meeting must be rescheduled for 24 hours to 7 days later.</p>'}`;
   return `<div class="called"><b>Called to order at ${esc(m.started)}</b>${m.chair?' by '+esc(nameOf(m.chair)):''}. ${qCounted()} Directors present; quorum is ${qNeed()}.</div><p class="script">“I call this ${esc(m.title)} to order at ${esc(m.started)}${/\.$/.test(m.started)?'':'.'}”</p><div class="check"><span><b>Non-members identify themselves.</b> Ask anyone who isn't on the Board to identify themselves (§8.8).</span><button data-act="addperson">Add a guest</button></div><div class="check"><span><b>Recording?</b> If anyone wants to record, it needs 2/3rds of members present, as early as possible (§8.11.2).${m.recording?' <b>Recording authorized.</b>':''}</span><button data-act="premotion" data-tid="record" data-text="That the recording of this meeting be authorized.">Motion to record</button></div><div class="check"><span><b>Attendance</b> can be updated any time. Late arrivals and departures are timestamped.</span><button data-act="attsheet">Attendance</button></div>${(()=>{const n=m.agenda[m.cur+1];return n?`<div class="row" style="margin-top:16px"><button class="pri" data-act="next" style="font-size:17px;padding:12px 22px">Next: ${esc(n.t||ITYPES[n.type])} →</button></div>`:''})()}`;
  case 'land':return `<p class="landack">${esc(S.land)}</p>`;
  case 'agenda':{
@@ -1257,7 +1261,8 @@ function tick(){
   else if(r<=10)ban=`<div class="banner"><span>${Math.ceil(r)} minute${Math.ceil(r)===1?'':'s'} left before the ${esc(fmtT(m.end))} time limit.</span><button data-act="new" data-k="extend">Motion to extend</button></div>`;
  }
  {const de=debateEnd();if(de&&Date.now()>=de)ban+=`<div class="banner"><span>Time for debate is up (limit set by the meeting). The chair puts the question.</span><button data-act="tovote">Put the question</button></div>`;}
- if(m.camera&&!m.adjourned)ban+=`<div class="banner red"><span>In camera. Guests have left; notes stay out of the public minutes.</span></div>`;
+ if(m.camera&&!m.adjourned){const O=CHK.filter(c=>chkStatus(c.uid)==='confirmed'&&!['voting','screen'].includes(accessOf(c).role));
+  ban+=`<div class="banner red" style="display:block"><span>In camera. Only Board members see the meeting on their phones; notes stay out of the public minutes.</span>${O.length?`<div style="margin-top:8px;font-weight:500">Invited to stay (everyone else sees "In camera session"): ${O.map(c=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 14px 0 0;font-weight:600"><input type="checkbox" data-camstay="${esc(c.uid)}" ${(m.camStay||[]).includes(c.uid)?'checked':''} style="width:auto"> ${esc(c.name)} <span class="hint" style="margin:0">${esc(roleText(c))}</span></label>`).join('')}</div>`:''}</div>`;}
  // Speaker's time, against the per-speaker limit if one is in force (turns gold when over)
  const st=$('#spktimer'),ci=curItem();if(st&&ci&&ci.cur){const L=effLim(),e=(Date.now()-ci.cur.t0)/1000;st.textContent=mmss(e)+(L&&L.spk?' / '+mmss(L.spk):'');st.classList.toggle('over',!!(L&&L.spk&&e>L.spk));}
  if(ban!==lastBan){$('#tbar').innerHTML=ban;lastBan=ban;}
@@ -1445,7 +1450,7 @@ var wiping=false;
 const NMSAVED={},NMLINK={};
 function hasCamera(){return M().log.some(l=>l.cam)}
 function newMeetReady(){const box=$('#nm-have');return (NMSAVED.pub&&(!hasCamera()||NMSAVED.cam))||(box&&box.checked)}
-function newMeetGo(){const m=M();act(()=>{const ag=m.agenda.map(it=>blankItem({t:it.t,type:it.type,mins:it.mins,tid:it.tid}));const nm=newMeeting(ag,false);nm.title=m.title;nm.body=m.body;nm.loc=m.loc;nm.end=bod()?'20:00':m.end;nm.extra=m.extra.filter(x=>x.kind==='nonvoting');nm.chair=nm.extra.some(x=>x.id===m.chair)||S.roster.some(p=>p.id===m.chair)?m.chair:'';const fresh=x=>x.tm&&x.tm===m.meetingId;
+function newMeetGo(){const m=M();act(()=>{const ag=m.agenda.map(it=>blankItem({t:it.t,type:it.type,mins:it.mins,tid:it.tid}));const nm=newMeeting(ag,false);nm.title=m.title;nm.body=m.body;nm.codeOn=!!m.codeOn;nm.code=m.codeOn?newCode():'';nm.loc=m.loc;nm.end=bod()?'20:00':m.end;nm.extra=m.extra.filter(x=>x.kind==='nonvoting');nm.chair=nm.extra.some(x=>x.id===m.chair)||S.roster.some(p=>p.id===m.chair)?m.chair:'';const fresh=x=>x.tm&&x.tm===m.meetingId;
    nm.tabled=m.tabled.filter(fresh);nm.tabledItems=(m.tabledItems||[]).filter(fresh);
    nm.expired=m.tabled.filter(x=>!fresh(x)).map(x=>'Motion: '+(x.text||tname(x))).concat((m.tabledItems||[]).filter(x=>!fresh(x)).map(x=>'Agenda item: '+x.t))
     .concat((m.postponedItems||[]).filter(x=>x.when==='left on the table').map(x=>'Agenda item: '+x.t));
@@ -1465,6 +1470,13 @@ const canShare=()=>SY&&SY.mode!=='solo'&&(SY.role==='secretary'||SY.role==='admi
 // Phone check-ins: pending until the secretary confirms them. Only confirmed Directors count.
 function chkStatus(uid){const m=M(),c=m.confirm[uid],k=CHK.find(x=>x.id===uid||x.uid===uid);if(k&&m.rejected[uid]===k.at)return 'rejected';if(!c)return 'pending';if(c.pid)return isIn(c.pid)?'confirmed':'away';if(c.xid)return m.extra.some(x=>x.id===c.xid&&!x.left)?'confirmed':'away';return 'confirmed';}
 const pendingChk=()=>CHK.filter(c=>chkStatus(c.uid)==='pending');
+// What each kind of person may send once confirmed (the database rules say the same).
+// Voting: anything. Non-voting: speak, and questions (inquiry, information). Guests: speak. Leaving is always allowed.
+let chkLoaded=false; // requests are only checked once the check-ins have loaded
+function reqAllowed(r){if(r.type==='leave')return true;const c=CHK.find(x=>x.uid===r.uid);if(!c)return false;const a=accessOf(c);if(a.st!=='confirmed')return false;
+ if(a.role==='voting')return true;if(M().camera&&!a.cam)return false; // in camera: Board members, and anyone invited to stay
+ if(r.type==='speak'||r.type==='yield')return a.role!=='screen';
+ return a.role==='nonvoting'&&r.type==='point'&&['inquiry','info'].includes(r.k);}
 const canVoteUid=uid=>{const c=M().confirm[uid];return !!c&&(c.gm||(c.pid&&isIn(c.pid)));};
 // Someone recorded under "Also here" is actually a Director: move them onto the Directors list
 // as present (keeping their check-in linked, so their phone can still move and second).
@@ -1476,13 +1488,14 @@ function xMatch(xid,pid){if(!M().extra.some(y=>y.id===xid))return;
 function rosterMatch(n){n=String(n||'').trim().toLowerCase();if(!n)return '';const ex=S.roster.find(p=>p.name.toLowerCase()===n);if(ex)return ex.id;const parts=n.split(/\s+/);const f=S.roster.filter(p=>{const q=p.name.toLowerCase();return parts.every(w=>q.includes(w))});return f.length===1?f[0].id:'';}
 // Warnings for the secretary to check before confirming someone.
 function chkFlags(c,pid){const m=M(),f=[];
+ if(m.codeOn&&c.role!=='screen'&&String(c.code||'').trim()!==m.code)f.push(c.code?'Wrong meeting code ('+c.code+')':'No meeting code given');
  if((c.role==='director'||c.role==='proxy')&&!pid)f.push(c.role==='proxy'?'Choose who they are a proxy for':'Not found on the Directors list');
  if(CHK.some(x=>x.uid!==c.uid&&x.name.trim().toLowerCase()===c.name.trim().toLowerCase()&&chkStatus(x.uid)!=='rejected'))f.push('Someone else checked in with this name');
  if(pid&&Object.entries(m.confirm).some(([u,v])=>u!==c.uid&&v.pid===pid))f.push('This Director is already confirmed on another device');
  if(c.role==='director'&&pid&&A(pid).st==='proxy')f.push('A proxy is already recorded for this Director');
  if(c.role==='proxy'&&pid){const p=person(pid);if(p&&p.kind==='exec')f.push("Executives can't have a proxy (By-Law 9.3)");if(isIn(pid)&&A(pid).st==='present')f.push(nameOf(pid)+' is marked present');f.push('Check the proxy is from the same department (By-Law 9.3)');}
  return f;}
-const roleText=c=>c.role==='director'?'Director or Executive':c.role==='proxy'?'Proxy for '+(c.proxyFor||'?'):c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
+const roleText=c=>c.role==='screen'?'Projector screen':c.role==='director'?'Director or Executive':c.role==='proxy'?'Proxy for '+(c.proxyFor||'?'):c.role==='nonvoting'?'Non-voting':c.role==='member'?'Member':'Guest';
 const CHKSEL={};
 // Roster choices grouped Executives / Directors, A to Z.
 function rosterOpts(sel,pre){const az=(a,b)=>a.name.localeCompare(b.name),o=p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${pre||''}${esc(p.name)} · ${esc(p.pos)}</option>`;
@@ -1496,11 +1509,12 @@ function confirmChk(uid){const c=CHK.find(x=>x.uid===uid);if(!c)return;const sel
  if(sel&&!pid){toast('Choose which Director this is first (or "Not a Director: add as guest")');sel.focus();return}
  if(pid==='guest')pid='';delete CHKSEL[uid];
  act(()=>{const m=M();
-  if(c.role==='director'&&pid){m.att[pid]={...A(pid),st:'present',left:'',arr:m.started?now():A(pid).arr};m.confirm[uid]={pid}}
+  if(c.role==='screen'){m.confirm[uid]={screen:1}}
+  else if(c.role==='director'&&pid){m.att[pid]={...A(pid),st:'present',left:'',arr:m.started?now():A(pid).arr};m.confirm[uid]={pid}}
   else if(c.role==='proxy'&&pid){m.att[pid]={...A(pid),st:'proxy',proxy:c.name,left:'',arr:m.started?now():A(pid).arr};m.confirm[uid]={pid}}
   else if(c.role==='member'){m.confirm[uid]={gm:1}}
   else{const id=nid();m.extra.push({id,name:c.name,pos:c.pos||'',kind:c.role==='nonvoting'?'nonvoting':'guest',arr:m.started?now():''});m.confirm[uid]={xid:id}}
-  delete m.rejected[uid];if(m.started)ev(c.name+' joined'+(c.role==='proxy'&&pid?' as proxy for '+nameOf(pid):''));});
+  delete m.rejected[uid];if(m.started&&c.role!=='screen')ev(c.name+' joined'+(c.role==='proxy'&&pid?' as proxy for '+nameOf(pid):''));});
  toast(c.name+' confirmed');}
 // Requests from members, with whether each is in order. Points come first.
 // A short message for one member's phone (e.g. why their request was ruled out of order).
@@ -1571,8 +1585,8 @@ function doCmd(c){
 function startLive(){if(liveOn||!canShare())return;liveOn=true;
  if(S.fresh){SY.get('backup/state').then(d=>{const st=SY.unpack(d);if(st&&st.m&&S.fresh){S=st;delete S.fresh;persist();render();toast('Loaded your Directors and meeting from the online backup')}}).catch(()=>{}).finally(()=>{liveOn=false;delete S.fresh;startLive()});return;}
  const err=e=>{liveErr=(e&&e.code)||'error';renderLive()};
- SY.onCol('checkins',list=>{const mid=M().meetingId;CHK=list.filter(c=>c.mid===mid).map(c=>({...c,uid:c.uid||c.id}));list.filter(c=>c.mid!==mid).forEach(c=>SY.del('checkins/'+c.id));renderLive();schedulePublish()},null,err);
- SY.onCol('requests',list=>{const mid=M().meetingId;REQ=list.filter(r=>r.mid===mid);list.filter(r=>r.mid!==mid).forEach(r=>SY.del('requests/'+r.id));
+ SY.onCol('checkins',list=>{const mid=M().meetingId;CHK=list.filter(c=>c.mid===mid).map(c=>({...c,uid:c.uid||c.id}));chkLoaded=true;list.filter(c=>c.mid!==mid).forEach(c=>SY.del('checkins/'+c.id));renderLive();schedulePublish()},null,err);
+ SY.onCol('requests',list=>{const mid=M().meetingId;const ok=r=>!chkLoaded||reqAllowed(r);if(chkLoaded)list.filter(r=>r.mid===mid&&!ok(r)).forEach(r=>SY.del('requests/'+r.id));REQ=list.filter(r=>r.mid===mid&&ok(r));list.filter(r=>r.mid!==mid).forEach(r=>SY.del('requests/'+r.id));
   // Someone left from their phone: mark them as having left (Director, proxy or guest), so quorum stays right.
   REQ.filter(r=>r.type==='leave').forEach(r=>{delReq(r.id);const m=M(),c=m.confirm[r.uid];if(!c)return;act(()=>{
    if(c.pid&&isIn(c.pid)){m.att[c.pid].left=now();if(m.started)ev(nameOf(c.pid)+' left the meeting');}
@@ -1611,7 +1625,9 @@ function chairView(){const m=M(),t=top(),it=curItem(),V=baseView();
  V.menu=GROUPS.flatMap(([g,sub,ks])=>ks.map(k=>{const b=B[k];return {g,k,n:k==='main'?'Main motion':b.n,why:inOrder(k),meta:k==='main'?'Seconder · debatable · vote depends on type':[b.s?'Seconder':'No seconder',b.d?'debatable':'not debatable',b.thr==='chair'?'chair rules':b.thr==='none'?'no vote':b.thr==='appeal'?'majority or tie upholds chair':b.thr==='rescind'?'2/3rds or majority w/ notice':THR[bThr(k)]].join(' · '),h:k==='main'?'New business. Only one main motion at a time.':b.h}}));
  return V;}
 // What members and the public screen see. Nothing from an in-camera session.
-function publicView(){const m=M(),V=baseView(),t=top();
+// board=true: the copy only confirmed voting members can read. It keeps in-camera business, which
+// everyone else (guests, non-voting, the projector) doesn't get: they see an "in camera" notice instead.
+function publicView(board){const m=M(),V=baseView(),t=top();V.code=m.codeOn?m.code:'';V.board=!!board;
  V.people={};CHK.forEach(c=>V.people[c.uid]=chkStatus(c.uid));
  // Who the secretary confirmed each phone as, so the phone uses the right role and the name on the list.
  V.as={};CHK.forEach(c=>{const k=M().confirm[c.uid];if(!k)return;
@@ -1624,27 +1640,42 @@ function publicView(){const m=M(),V=baseView(),t=top();
  V.picks={tabled:(m.tabledItems||[]).map(x=>({v:'i:'+x.id,l:'Agenda item: '+x.t})).concat(m.tabled.map((x,i)=>({v:String(i),l:'Motion: '+(x.text||tname(x))}))),
   votes:m.log.map((l,i)=>l.snap&&!l.cam?{v:String(i),l:l.res+': '+(l.text||l.title),y:!!l.y&&!l.rescinded}:null).filter(Boolean)};
  V.mk=MK.concat(PK).map(k=>({k,n:k==='main'?'Main motion':B[k].n,why:inOrder(k,k==='main'?'ord':undefined),point:PK.includes(k)}));
- if(m.camera){V.floor=[];V.vote=null;V.speakers=null;V.lastResult=null;return V}
+ if(m.camera&&!board){const c=(m.camLog||[]).slice(-1)[0];V.camIn=c?c.in:'';V.item={t:'In camera',type:'camera',kind:''};V.floor=[];V.vote=null;V.speakers=null;V.lastResult=null;V.picks={tabled:[],votes:[]};V.notices={};V.carried=[];return V}
  V.lastRuling=m.lastRuling||'';
- V.notices={};(m.notices||[]).filter(n=>!n.cam&&Date.now()-n.at<30*60000).forEach(n=>{V.notices[n.uid]={text:n.text,at:n.at}});
+ V.notices={};(m.notices||[]).filter(n=>(board||!n.cam)&&Date.now()-n.at<30*60000).forEach(n=>{V.notices[n.uid]={text:n.text,at:n.at}});
  V.floor=floorView().map(f=>({id:f.id,k:f.k,cls:f.cls,title:f.title,text:f.text,mover:f.mover,seconder:f.seconder,rule:f.rule,stage:f.stage}));
  V.vote=t&&t.stage==='vote'?(()=>{const v=voteInfo(t);// No running counts for members or the public: they could sway people still voting.
   return {prompts:v.prompts.map(x=>({label:x.label,script:x.script})),step:v.step,rule:v.rule,question:v.question}})():null;
- V.speakers=speakersView();V.lastResult=lastResult(true);return V;}
+ V.speakers=speakersView();V.lastResult=lastResult(!board);return V;}
 // Sends the latest views shortly after each change, and a backup every few seconds at most.
 function schedulePublish(){if(!canShare())return;clearTimeout(pubT);pubT=setTimeout(()=>publish(),250);if(!bakT)bakT=setTimeout(()=>{bakT=null;backup()},4000);}
+// What anyone with the link can see before they're confirmed: enough to check in, nothing more.
+function lobbyView(){const m=M();return {v:1,now:Date.now(),mid:m.meetingId,camera:!!m.camera,title:m.title,date:m.date,body:m.body,format:m.format,started:m.started,adjourned:m.adjourned,codeOn:!!m.codeOn,
+ roster:S.roster.map(p=>({n:p.name,pos:p.pos,exec:p.kind==='exec'})).sort((a,b)=>a.n.localeCompare(b.n))};}
+// Each check-in's access, written by the secretary: the database only lets 'confirmed' phones read the meeting.
+// role: voting (everything), nonvoting (speak and questions), guest (speak only), screen (watch only).
+function accessOf(c){const m=M(),k=m.confirm[c.uid];let role='guest';
+ if(c.role==='screen')role='screen';else if(k&&(k.pid||k.gm))role='voting';else if(k&&k.xid){const x=m.extra.find(y=>y.id===k.xid);role=x&&x.kind==='nonvoting'?'nonvoting':'guest';}
+ return {mid:m.meetingId,st:chkStatus(c.uid),role,cam:role!=='voting'&&role!=='screen'&&(m.camStay||[]).includes(c.uid)};}
+const lastAcc={};
+function publishAccess(){if(!canShare())return;const seen=new Set();
+ CHK.forEach(c=>{seen.add(c.uid);const a=accessOf(c),j=JSON.stringify(a);if(lastAcc[c.uid]===j)return;lastAcc[c.uid]=j;SY.set('members/'+c.uid,a).catch(e=>{console.warn('[GSU] access',e);delete lastAcc[c.uid];liveErr=(e&&e.code)||'error';renderLive()});});
+ Object.keys(lastAcc).forEach(u=>{if(!seen.has(u)){delete lastAcc[u];SY.del('members/'+u).catch(()=>{});}});}
 function publish(force){if(!canShare())return;try{
- const put=(k,o)=>{const j=JSON.stringify({...o,now:0});if(!force&&lastPub[k]===j)return;lastPub[k]=j;SY.set('live/'+k,SY.pack(o)).catch(e=>console.warn('[GSU] publish',e));};
- put('chair',chairView());put('public',publicView());}catch(e){console.error('[GSU] publish',e)}}
+ const put=(k,o)=>{const j=JSON.stringify({...o,now:0});if(!force&&lastPub[k]===j)return;lastPub[k]=j;SY.set('live/'+k,SY.pack(o)).catch(e=>{console.warn('[GSU] publish',e);liveErr=(e&&e.code)||'error';renderLive()});};
+ put('chair',chairView());put('public',publicView());put('board',publicView(true));
+ const lv=lobbyView(),lj=JSON.stringify({...lv,now:0});if(force||lastPub.lobby!==lj){lastPub.lobby=lj;SY.set('live/lobby',{...SY.pack(lv),mid:lv.mid,camera:lv.camera}).catch(e=>{console.warn('[GSU] publish',e);liveErr=(e&&e.code)||'error';renderLive()});}
+ publishAccess();}catch(e){console.error('[GSU] publish',e)}}
 // The online backup leaves out everything recorded in camera.
 function stripCam(st){const c=JSON.parse(JSON.stringify(st)),m=c.m;(m.agenda||[]).forEach(it=>{delete it.camNotes;it.talks=(it.talks||[]).filter(x=>!x.cam);if(it.cur&&it.cur.cam)it.cur=null});m.actions=(m.actions||[]).filter(x=>!x.cam);m.log=(m.log||[]).filter(x=>!x.cam);m.notices=(m.notices||[]).filter(x=>!x.cam);if(m.minEdit)delete m.minEdit.cam;if(m.minBase)delete m.minBase.cam;if(m.camera){m.stack=[];m.lastRuling=null;}return c;}
 function backup(){if(!canShare()||S.fresh)return;try{SY.set('backup/state',{...SY.pack(stripCam(S)),title:M().title,date:M().date})}catch(e){}}
 function linkBase(){return location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'')}
 // The Sharing panel: links for members, the public screen and the chair.
 function linksSheet(){const b=linkBase(),t=SY&&SY.mode==='sim'?'?test=1':'';
- const mode=!SY||SY.mode==='solo'?'<div class="ruling bad"><b>Live sharing isn\'t set up.</b> This desk works on this device only. See SETUP.md to connect Firebase, or add <code>?test=1</code> to the address to try it with several tabs.</div>':SY.mode==='sim'?'<div class="ruling"><b>Test mode.</b> Tabs on this computer share the meeting. Nothing goes online. Passwords are “test”.</div>':`<div class="ruling"><b>${navigator.onLine?'Live: connected.':'Offline.'}</b> ${navigator.onLine?'Signed in as '+esc(SY.role)+'.':'Everything is saved on this device and will sync when the connection is back.'}${liveErr?' <b>Sharing error ('+esc(liveErr)+'): check the security rules and logins in SETUP.md.</b>':''}</div>`;
+ const mode=!SY||SY.mode==='solo'?'<div class="ruling bad"><b>Live sharing isn\'t set up.</b> This desk works on this device only. See SETUP.md to connect Firebase, or add <code>?test=1</code> to the address to try it with several tabs.</div>':SY.mode==='sim'?'<div class="ruling"><b>Test mode.</b> Tabs on this computer share the meeting. Nothing goes online. Passwords are “test”.</div>':`<div class="ruling"><b>${navigator.onLine?'Live: connected.':'Offline.'}</b> ${navigator.onLine?'Signed in as '+esc(SY.role)+'.':'Everything is saved on this device and will sync when the connection is back.'}</div>`;
+ const errBox=liveErr?`<div class="ruling bad"><b>The database is refusing this desk${liveErr==='permission-denied'?' (permission denied)':' ('+esc(liveErr)+')'}.</b> Almost always this means the rules in Firebase don't match: open Firebase → Firestore Database → <b>Rules</b> and check that (1) it's the latest <code>firestore.rules</code> from the zip, and (2) the three example emails were replaced with your real logins, in lowercase, with the admin email in both places. Click <b>Publish</b>, then reload this page. You were signed in as <b>${esc(SY.role)}</b>${SY.email?' ('+esc(SY.email)+')':''}: that email must be in the rules.</div>`:'';
  const L=[['Everyone: the main address',b+t,'Members tap Join the meeting; the chair signs in here too.'],['Straight to check-in (for the call chat)',b+'join.html'+t,''],['Public screen (projector or screen-share)',b+'screen.html'+t,'']].concat(SY&&SY.role==='admin'?[["Chair's screen (admin can open it too)",b+'chair.html'+t,'']]:[]);
- openSheet(`<h2 id="sh">Sharing</h2>${mode}${SY&&SY.mode!=='solo'?L.map(([l,u,h])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div>${h?`<div class="hint" style="margin:0">${esc(h)}</div>`:''}</div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button><button type="button" data-act="wipe">Sign out and clear this device</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}${!SY||SY.mode==='solo'?'<div class="row" style="margin-top:10px"><button type="button" data-act="wipe">Clear this device</button></div>':''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
+ openSheet(`<h2 id="sh">Sharing</h2>${mode}${errBox}${SY&&SY.mode!=='solo'?L.map(([l,u,h])=>`<div class="shelfi"><div><b>${esc(l)}</b><div class="hint" style="margin:0;overflow-wrap:anywhere">${esc(u)}</div>${h?`<div class="hint" style="margin:0">${esc(h)}</div>`:''}</div><div class="row"><button type="button" class="sm" data-act="copylink" data-u="${esc(u)}">Copy</button><a class="sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" data-act="restorebak">Restore from the online backup</button><button type="button" data-act="signout">Sign out</button><button type="button" data-act="wipe">Sign out and clear this device</button></div><p class="hint">The backup leaves out everything recorded in camera, which stays on this device only.</p>`:''}${!SY||SY.mode==='solo'?'<div class="row" style="margin-top:10px"><button type="button" data-act="wipe">Clear this device</button></div>':''}<div class="row" style="margin-top:10px"><button type="button" class="pri" data-act="close">Done</button></div>`,'links');}
 // Sign-in screen for the secretary's desk.
 function gateHTML(){const sim=SY.mode==='sim',t=sim?'?test=1':'';
  return `<div class="sheet landing"><h2 style="margin-bottom:2px">GSU Meeting</h2><p class="hint" style="margin-top:0">Graduate Students' Union of Memorial University of Newfoundland</p>
@@ -1668,7 +1699,8 @@ function renderGate(){const g=$('#gate');if(!g)return;const show=!isSecRole();g.
  if(!g.querySelector('#gateform'))g.innerHTML=gateHTML();}
 // Updates the Live chip, the check-ins and the requests without redrawing the whole page.
 function renderLive(){const lc=$('#livechip');if(!lc)return;if(!isSecRole()){lc.innerHTML='<b>Locked</b>sign in';lc.className='no';return;}
- lc.innerHTML=!SY||SY.mode==='solo'?'<b>Not shared</b>this device only':SY.mode==='sim'?'<b>Test mode</b>links':canShare()?(liveErr?'<b>Sharing error</b>tap for details':navigator.onLine?'<b>Live</b>links':'<b>Offline</b>saving here'):'<b>Offline</b>not signed in';
+ lc.innerHTML=!SY||SY.mode==='solo'?'<b>Not shared</b>this device only':liveErr&&canShare()?'<b>Sharing error</b>tap for details':SY.mode==='sim'?'<b>Test mode</b>links':canShare()?(liveErr?'<b>Sharing error</b>tap for details':navigator.onLine?'<b>Live</b>links':'<b>Offline</b>saving here'):'<b>Offline</b>not signed in';
+ if(M().codeOn&&isSecRole())lc.innerHTML+=`<span style="display:block;font-size:12px">Code <b style="letter-spacing:1px">${esc(M().code)}</b></span>`;
  lc.className=canShare()&&(SY.mode==='sim'||navigator.onLine)&&!liveErr?'':'no';
  const n=pendingChk().length,cc=$('#chkchip');if(cc){cc.hidden=!n;cc.className='no';cc.innerHTML=`<b>${n} to confirm</b>checked in on the app`;}
  const rb=$('#reqbox');if(rb)rb.innerHTML=reqHTML();
@@ -1695,6 +1727,7 @@ function onClick(e){
   signout(){closeSheet();liveOn=false;offlineOK=false;SY&&SY.signOut();render()},
   gateoffline(){const pw=$('#g-pw')?.value||'',er=$('#g-err');if(!pw){if(er)er.textContent='Type the password first.';return}checkLock(pw).then(ok=>{if(ok){offlineOK=true;render();renderLive();toast('Working offline on this device')}else if(er)er.textContent='Wrong password.'})},
   wipe(){wipeDevice()},
+  newcode(){act(()=>{m.code=newCode()});toast('New meeting code: '+M().code)},
   // Admin fix only (entered by mistake, test leftovers): not a motion and never in the minutes.
   dropcarry(){const g=b.dataset.g,i=+b.dataset.i,x=(m[g]||[])[i];if(!x||m.started)return;
    if(!confirm('Remove “'+(x.t||x.text||tname(x))+'” from the carried-over list?\n\nUse this only for mistakes or test entries: it isn\'t a motion and won\'t appear in the minutes.'))return;
@@ -1845,6 +1878,8 @@ function onChange(e){
  if(el.id==='m-sec')return act2(()=>m.sec=el.value);
  if(el.id==='excsel'&&el.value&&mo)return act2(()=>{mo.excused=(mo.excused||[]).concat(el.value)});
  if(el.id==='inccam')return act2(()=>m.incCam=el.checked);
+ if(el.dataset.camstay!=null){const u=el.dataset.camstay;return act2(()=>{m.camStay=(m.camStay||[]).filter(x=>x!==u);if(el.checked)m.camStay.push(u);});}
+ if(el.id==='s-code')return act2(()=>{m.codeOn=el.checked;if(el.checked&&!m.code)m.code=newCode();});
  if(el.id==='s-title'){m.title=el.value;persist();$('#hsub').textContent=m.title;return}
  const sMap={'s-format':'format','s-title':'title','s-body':'body','s-date':'date','s-loc':'loc','s-end':'end','s-start':'start','s-sum':'summerOv'};
  if(sMap[el.id])return act2(()=>m[sMap[el.id]]=el.value);
